@@ -37,7 +37,7 @@ JSON Schema: [`schema.json`](schema.json). Summary:
 
 ## Steps
 
-1. **Authenticate.** Shared-secret header on the webhook, plus an HMAC-SHA256 signature over `timestamp.meeting_id.contact_email` with a second secret. Reject if the signature doesn't match or the timestamp is more than 5 minutes old. Respond 401 and stop.
+1. **Authenticate.** Shared-secret header on the webhook, plus an HMAC-SHA256 signature over `timestamp`, `meeting_id`, `contact_email` and `meeting_title` joined with newlines, using a second secret of at least 32 characters. Reject if the signature doesn't match or the timestamp is more than 5 minutes old. Respond 401 and stop.
 2. **Acknowledge** with 202 so the sender doesn't retry.
 3. **Read** account context by contact email. GET only, read-only token.
 4. **Build** the brief from allowlisted fields only. Mark it "Internal only. Do not forward."

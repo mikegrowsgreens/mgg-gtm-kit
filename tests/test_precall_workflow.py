@@ -123,3 +123,17 @@ def test_no_hardcoded_secrets_or_ids():
 
 def test_workflow_ships_inactive():
     assert load().get("active") is False
+
+
+def test_short_or_missing_signing_secret_rejects():
+    gate = next(n for n in nodes() if n["type"] == "n8n-nodes-base.if")
+    conds = json.dumps(gate["parameters"]["conditions"])
+    assert "BRIEF_SIGNING_SECRET" in conds and ">= 32" in conds
+
+
+def test_signature_covers_every_posted_input_field():
+    crypto = next(n for n in nodes() if n["type"] == "n8n-nodes-base.crypto")
+    value = crypto["parameters"]["value"]
+    for field in ("meeting_id", "contact_email", "meeting_title", "x-brief-timestamp"):
+        assert field in value
+    assert 'join("\\n")' in value

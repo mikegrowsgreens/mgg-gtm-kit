@@ -102,3 +102,30 @@ def test_cli_exit_code(tmp_path):
     )
     assert r.returncode == 1
     assert "company-folder" in r.stdout
+
+
+def test_extra_file_in_demo_folder_fails(tmp_path):
+    write(tmp_path, "company/demo/acme.yaml", "company:\n  name: Acme\n")
+    assert "company-folder" in kinds(scan(tmp_path))
+
+
+def test_profile_outside_company_folder_fails(tmp_path):
+    write(tmp_path, "profiles/acme/profile.yaml", "company:\n  name: Acme\n")
+    assert "company-folder" in kinds(scan(tmp_path))
+
+
+def test_binary_outside_assets_fails_but_assets_pass(tmp_path):
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "header.png").write_bytes(b"\x89PNG\r\n\x1a\n\xff\xfe")
+    assert scan(tmp_path) == []
+    (tmp_path / "export.xlsx").write_bytes(b"PK\x03\x04\xff\xfe\x00")
+    assert "unscanned" in kinds(scan(tmp_path))
+
+
+def test_long_line_does_not_hang(tmp_path):
+    import time
+
+    write(tmp_path, "long.md", "a." * 200_000 + "\n")
+    start = time.monotonic()
+    scan(tmp_path)
+    assert time.monotonic() - start < 5

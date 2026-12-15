@@ -19,7 +19,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache", ".ruff_cache"}
-ALLOWED_COMPANY_DIRS = {"_template", "demo"}
+ALLOWED_COMPANY_FILES = {"company/_template/profile.yaml", "company/demo/profile.yaml"}
+BINARY_OK_DIRS = {"assets"}  # images I made; everything else must be text the guard can read
 MAX_BYTES = 2_000_000
 
 # sha256 of lowercase names (single words, or two words joined with no space).
@@ -52,7 +53,9 @@ GOOGLE_ID = re.compile(
     r"(?:docs\.google\.com/(?:spreadsheets|document|presentation|forms)/d/|drive\.google\.com/"
     r"(?:file/d/|drive/folders/|open\?id=))[A-Za-z0-9_\-]{15,}"
 )
-EMAIL = re.compile(r"\b[A-Za-z0-9._%+\-]+@([A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,})\b")
+EMAIL = re.compile(
+    r"\b[A-Za-z0-9._%+\-]{1,64}@([A-Za-z0-9\-]{1,63}(?:\.[A-Za-z0-9\-]{1,63}){0,8}\.[A-Za-z]{2,24})\b"
+)
 EMAIL_OK_DOMAINS = {"example.com", "example.org", "example.net"}
 PHONE = re.compile(r"(?<![\d.])(?:\+?1[\s.\-]?)?\(?\d{3}\)?[\s.\-]\d{3}[\s.\-]\d{4}(?![\d.])")
 WORD = re.compile(r"[a-z0-9]+")
@@ -87,35 +90,37 @@ def _files(root: Path):
             yield p, rel
 
 
-def _company_dirs(root: Path):
-    company = root / "company"
-    if not company.is_dir():
-        return
-    for child in sorted(company.iterdir()):
-        if child.name not in ALLOWED_COMPANY_DIRS and child.name != ".DS_Store":
-            yield child
+def _profile_problem(rel: Path) -> str | None:
+    posix = rel.as_posix()
+    if posix.startswith("company/") and posix not in ALLOWED_COMPANY_FILES and rel.name != ".DS_Store":
+        return "only company/_template and company/demo profiles may live here"
+    if (
+        rel.name.startswith("profile")
+        and rel.suffix in (".yaml", ".yml")
+        and posix not in ALLOWED_COMPANY_FILES
+    ):
+        return "filled company profiles belong in a private repo"
+    return None
 
 
 def scan(root: str | Path, blocked_hashes: frozenset[str] | set[str] = BLOCKED_NAME_HASHES):
     root = Path(root)
     findings: list[Finding] = []
 
-    for d in _company_dirs(root):
-        findings.append(
-            Finding(
-                "company-folder",
-                str(d.relative_to(root)),
-                0,
-                "filled company profiles belong in a private repo",
-            )
-        )
-
     for path, rel in _files(root):
+        problem = _profile_problem(rel)
+        if problem:
+            findings.append(Finding("company-folder", rel.as_posix(), 0, problem))
+        binary_ok = rel.parts[0] in BINARY_OK_DIRS
         if path.stat().st_size > MAX_BYTES:
+            if not binary_ok:
+                findings.append(Finding("unscanned", rel.as_posix(), 0, "file over 2 MB"))
             continue
         try:
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
+            if not binary_ok:
+                findings.append(Finding("unscanned", rel.as_posix(), 0, "binary or non-UTF-8 file"))
             continue
         for n, line in enumerate(text.splitlines(), 1):
             where = str(rel)

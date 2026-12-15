@@ -26,7 +26,7 @@ const signPayload = node({
     parameters: {
       action: 'hmac',
       type: 'SHA256',
-      value: expr('{{ $json.headers["x-brief-timestamp"] }}.{{ $json.body.meeting_id }}.{{ $json.body.contact_email }}'),
+      value: expr('{{ [$json.headers["x-brief-timestamp"], $json.body.meeting_id, $json.body.contact_email, $json.body.meeting_title].join("\\n") }}'),
       secret: expr('{{ $env.BRIEF_SIGNING_SECRET }}'),
       dataPropertyName: 'expected_signature',
       encoding: 'hex'
@@ -43,7 +43,8 @@ const checkSignature = ifElse({
         options: { caseSensitive: true, leftValue: '', typeValidation: 'loose' },
         conditions: [
           { leftValue: expr('{{ $json.headers["x-brief-signature"] || "missing" }}'), operator: { type: 'string', operation: 'equals' }, rightValue: expr('{{ $json.expected_signature }}') },
-          { leftValue: expr('{{ Math.abs($now.toSeconds() - Number($json.headers["x-brief-timestamp"])) < 300 }}'), operator: { type: 'boolean', operation: 'true', singleValue: true } }
+          { leftValue: expr('{{ Math.abs($now.toSeconds() - Number($json.headers["x-brief-timestamp"])) < 300 }}'), operator: { type: 'boolean', operation: 'true', singleValue: true } },
+          { leftValue: expr('{{ String($env.BRIEF_SIGNING_SECRET || "").length >= 32 }}'), operator: { type: 'boolean', operation: 'true', singleValue: true } }
         ],
         combinator: 'and'
       }

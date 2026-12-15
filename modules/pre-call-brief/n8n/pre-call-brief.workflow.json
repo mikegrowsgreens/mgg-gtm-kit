@@ -38,7 +38,7 @@
       "parameters": {
         "action": "hmac",
         "type": "SHA256",
-        "value": "={{ $json.headers[\"x-brief-timestamp\"] }}.{{ $json.body.meeting_id }}.{{ $json.body.contact_email }}",
+        "value": "={{ [$json.headers[\"x-brief-timestamp\"], $json.body.meeting_id, $json.body.contact_email, $json.body.meeting_title].join(\"\\n\") }}",
         "secret": "={{ $env.BRIEF_SIGNING_SECRET }}",
         "dataPropertyName": "expected_signature",
         "encoding": "hex"
@@ -73,6 +73,16 @@
             {
               "id": "c2",
               "leftValue": "={{ Math.abs($now.toSeconds() - Number($json.headers[\"x-brief-timestamp\"])) < 300 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c3",
+              "leftValue": "={{ String($env.BRIEF_SIGNING_SECRET || \"\").length >= 32 }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
