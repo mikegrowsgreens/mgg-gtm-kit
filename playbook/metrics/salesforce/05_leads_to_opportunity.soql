@@ -1,0 +1,6 @@
+SELECT COUNT(Id) leads, LeadSource
+FROM Lead
+WHERE CreatedDate = LAST_N_DAYS:90
+  AND IsConverted = true
+  AND ConvertedOpportunityId != null
+GROUP BY LeadSource

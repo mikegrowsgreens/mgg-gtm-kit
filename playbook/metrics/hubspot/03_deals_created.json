@@ -1,0 +1,12 @@
+{
+  "_endpoint": "POST /crm/v3/objects/deals/search",
+  "filterGroups": [
+    {
+      "filters": [
+        { "propertyName": "createdate", "operator": "GTE", "value": "REPLACE_WITH_START_ISO8601" }
+      ]
+    }
+  ],
+  "properties": ["createdate", "dealstage", "pipeline", "hubspot_owner_id"],
+  "limit": 100
+}

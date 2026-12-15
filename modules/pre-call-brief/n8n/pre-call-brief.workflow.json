@@ -1,0 +1,309 @@
+{
+  "name": "Pre-call brief (reference, read-only)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "a1",
+      "name": "Meeting Booked Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pre-call-brief",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Brief Webhook Header"
+        }
+      }
+    },
+    {
+      "id": "a2",
+      "name": "Compute Expected Signature",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.headers[\"x-brief-timestamp\"] }}.{{ $json.body.meeting_id }}.{{ $json.body.contact_email }}",
+        "secret": "={{ $env.BRIEF_SIGNING_SECRET }}",
+        "dataPropertyName": "expected_signature",
+        "encoding": "hex"
+      }
+    },
+    {
+      "id": "a3",
+      "name": "Signature Valid And Fresh?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.headers[\"x-brief-signature\"] }}",
+              "rightValue": "={{ $json.expected_signature }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "c2",
+              "leftValue": "={{ Math.abs($now.toSeconds() - Number($json.headers[\"x-brief-timestamp\"])) < 300 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a4",
+      "name": "Respond 202",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        660,
+        -120
+      ],
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 202
+        }
+      }
+    },
+    {
+      "id": "a5",
+      "name": "Respond 401",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        660,
+        120
+      ],
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "a6",
+      "name": "Read CRM Context (GET only)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        -120
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.CRM_READ_BASE_URL }}/accounts/by-email",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "specifyQuery": "keypair",
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "email",
+              "value": "={{ $('Meeting Booked Webhook').item.json.body.contact_email }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "CRM Read-Only Token"
+        }
+      }
+    },
+    {
+      "id": "a7",
+      "name": "Build Brief (allowlisted fields)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1100,
+        -120
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b1",
+              "name": "brief",
+              "type": "string",
+              "value": "=*Pre-call brief* for {{ $('Meeting Booked Webhook').item.json.body.meeting_title }}\nAccount: {{ $json.account_name }} ({{ $json.segment }}, {{ $json.employee_count }} employees)\nOwner: {{ $json.owner_name }} | Stage: {{ $json.open_opportunity_stage || \"no open opp\" }}\nLast touch: {{ $json.last_activity_date }}\nWhy now: {{ $json.score_reasons }}\nInternal only. Do not forward."
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a8",
+      "name": "Post Brief To Internal Channel",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1320,
+        -120
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.BRIEF_SLACK_CHANNEL_ID }}"
+        },
+        "messageType": "text",
+        "text": "={{ $json.brief }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "unfurl_links": false
+        }
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "",
+          "name": "Slack Bot (chat:write only)"
+        }
+      }
+    },
+    {
+      "id": "a9",
+      "name": "Read Me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -320
+      ],
+      "parameters": {
+        "width": 520,
+        "height": 180,
+        "content": "## Pre-call brief (reference)\nRead-only. Reads the CRM, posts one message to an internal Slack channel. Never contacts a prospect.\nSet env: BRIEF_SIGNING_SECRET, CRM_READ_BASE_URL, BRIEF_SLACK_CHANNEL_ID. Keep inactive until the pilot is approved. See ../SETUP.md."
+      }
+    }
+  ],
+  "connections": {
+    "Meeting Booked Webhook": {
+      "main": [
+        [
+          {
+            "node": "Compute Expected Signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Expected Signature": {
+      "main": [
+        [
+          {
+            "node": "Signature Valid And Fresh?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature Valid And Fresh?": {
+      "main": [
+        [
+          {
+            "node": "Respond 202",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 401",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond 202": {
+      "main": [
+        [
+          {
+            "node": "Read CRM Context (GET only)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read CRM Context (GET only)": {
+      "main": [
+        [
+          {
+            "node": "Build Brief (allowlisted fields)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Brief (allowlisted fields)": {
+      "main": [
+        [
+          {
+            "node": "Post Brief To Internal Channel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {}
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mikegrowsgreens/mgg-gtm-kit/modules/pre-call-brief/schema.json",
+  "title": "pre-call-brief",
+  "$defs": {
+    "input": {
+      "type": "object",
+      "required": ["meeting_id", "meeting_title", "contact_email"],
+      "properties": {
+        "meeting_id": { "type": "string" },
+        "meeting_title": { "type": "string" },
+        "start_time": { "type": "string", "format": "date-time" },
+        "contact_email": { "type": "string" }
+      }
+    },
+    "crm_context": {
+      "type": "object",
+      "properties": {
+        "account_name": { "type": ["string", "null"] },
+        "segment": { "type": ["string", "null"] },
+        "employee_count": { "type": ["integer", "null"] },
+        "owner_name": { "type": ["string", "null"] },
+        "open_opportunity_stage": { "type": ["string", "null"] },
+        "last_activity_date": { "type": ["string", "null"] },
+        "score_reasons": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "required": ["channel", "text"],
+      "properties": {
+        "channel": { "type": "string", "description": "internal channel id; never a user or external address" },
+        "text": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

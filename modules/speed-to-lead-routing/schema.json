@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mikegrowsgreens/mgg-gtm-kit/modules/speed-to-lead-routing/schema.json",
+  "title": "speed-to-lead-routing",
+  "$defs": {
+    "input": {
+      "type": "object",
+      "required": ["leads", "accounts", "reps"],
+      "properties": {
+        "leads": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["lead_id", "email", "created_at"],
+            "properties": {
+              "lead_id": { "type": "string" },
+              "email": { "type": "string" },
+              "company": { "type": ["string", "null"] },
+              "created_at": { "type": "string", "format": "date-time" },
+              "country": { "type": ["string", "null"] },
+              "employee_count": { "type": ["integer", "null"], "minimum": 0 },
+              "source": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "accounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["account_id", "name"],
+            "properties": {
+              "account_id": { "type": "string" },
+              "name": { "type": "string" },
+              "domain": { "type": ["string", "null"] },
+              "owner_id": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "reps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["rep_id", "active"],
+            "properties": {
+              "rep_id": { "type": "string" },
+              "territory": { "type": ["string", "null"] },
+              "segment": { "type": ["string", "null"] },
+              "active": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "required": ["lead_id", "queue", "score", "why", "match_method"],
+      "properties": {
+        "lead_id": { "type": "string" },
+        "owner_id": { "type": ["string", "null"] },
+        "queue": { "enum": ["rep", "nurture", "review"] },
+        "score": { "type": "integer", "minimum": 0 },
+        "why": { "type": "string", "minLength": 1 },
+        "matched_account_id": { "type": ["string", "null"] },
+        "match_method": { "enum": ["domain", "name", "ambiguous", "none"] }
+      }
+    }
+  }
+}

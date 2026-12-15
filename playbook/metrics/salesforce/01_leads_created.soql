@@ -1,0 +1,4 @@
+SELECT Id, CreatedDate, LeadSource, OwnerId, Owner.Name
+FROM Lead
+WHERE CreatedDate = LAST_N_DAYS:28
+ORDER BY CreatedDate ASC

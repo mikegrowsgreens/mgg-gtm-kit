@@ -1,0 +1,48 @@
+# Company profile: the questions to answer in week 1.
+#
+# Copy this file into a PRIVATE repo the company owns (never into this public kit),
+# answer every TODO, then run:   kit check path/to/profile.yaml
+#
+# Use role titles for owners and approvers, not names or emails.
+# Allowed values are listed in the comment after each field.
+
+company:
+  name: TODO                # internal label only
+  headcount: TODO           # a number
+  motion: TODO              # inbound | outbound | plg | mixed
+
+stack:
+  crm: TODO                 # salesforce | hubspot | other
+  automation: []            # any of: workato, tray, zapier, n8n, salesforce_flow, clay, none
+  routing_tool: TODO        # leandata | chili_piper | crm_native | none
+  enrichment_tool: TODO     # clay | zoominfo | apollo | clearbit | none
+  conversation_intel: TODO  # gong | chorus | none
+  crm_ai: TODO              # agentforce | hubspot_breeze | none
+  chat: TODO                # slack | teams
+
+icp:
+  segments: []              # e.g. [smb, mid-market, enterprise]
+  regions: []               # e.g. [na, emea]
+  target_titles: []         # e.g. [vp sales, revops lead]
+
+owners:                     # role titles
+  revops: TODO
+  sales_leader: TODO
+  it_security: TODO
+  data_owner: TODO
+
+approvers:                  # who signs off before anything goes live
+  automation_changes: TODO
+  ai_vendor: TODO
+
+ai:                         # see playbook/legal-and-security.md, part 2
+  approved_vendor: TODO     # vendor label from the company's approved list, or none
+  dpa_signed: TODO          # true | false
+  no_training: TODO         # true | false (vendor contractually does not train on your data)
+  field_allowlist: []       # the only CRM fields an AI step may see
+  retention_days: TODO      # a number
+
+pilot:                      # see playbook/pilot-scorecard.md
+  module: TODO              # speed-to-lead-routing | enrich-and-score | pre-call-brief
+  baseline_weeks: TODO      # a number, usually 3
+  holdout_agreed: TODO      # true | false (leadership agreed to an alternating holdout)

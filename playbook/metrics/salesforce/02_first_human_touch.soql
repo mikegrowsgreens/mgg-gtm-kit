@@ -1,0 +1,7 @@
+SELECT WhoId, MIN(CreatedDate) firstTouch
+FROM Task
+WHERE Who.Type = 'Lead'
+  AND CreatedDate = LAST_N_DAYS:35
+  AND TaskSubtype IN ('Call', 'Email')
+  AND CreatedBy.Profile.Name != 'REPLACE_WITH_INTEGRATION_PROFILE'
+GROUP BY WhoId

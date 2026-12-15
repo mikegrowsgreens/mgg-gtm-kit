@@ -1,0 +1,42 @@
+# Synthetic demo profile. Demo Co does not exist. Use it to see what `kit check` prints.
+
+company:
+  name: Demo Co
+  headcount: 1000
+  motion: mixed
+
+stack:
+  crm: salesforce
+  automation: [workato, salesforce_flow]
+  routing_tool: none
+  enrichment_tool: none
+  conversation_intel: gong
+  crm_ai: none
+  chat: slack
+
+icp:
+  segments: [mid-market, enterprise]
+  regions: [na]
+  target_titles: [vp marketing, head of social]
+
+owners:
+  revops: RevOps Manager
+  sales_leader: VP Sales
+  it_security: Security Lead
+  data_owner: Sales Ops Analyst
+
+approvers:
+  automation_changes: RevOps Manager
+  ai_vendor: Security Lead
+
+ai:
+  approved_vendor: none
+  dpa_signed: false
+  no_training: false
+  field_allowlist: [account_name, segment, employee_count, owner_name]
+  retention_days: 30
+
+pilot:
+  module: speed-to-lead-routing
+  baseline_weeks: 3
+  holdout_agreed: false

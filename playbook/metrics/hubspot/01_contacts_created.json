@@ -1,0 +1,14 @@
+{
+  "_endpoint": "POST /crm/v3/objects/contacts/search",
+  "filterGroups": [
+    {
+      "filters": [
+        { "propertyName": "createdate", "operator": "GTE", "value": "REPLACE_WITH_START_ISO8601" },
+        { "propertyName": "lifecyclestage", "operator": "IN", "values": ["lead", "marketingqualifiedlead"] }
+      ]
+    }
+  ],
+  "properties": ["createdate", "hs_sa_first_engagement_date", "hubspot_owner_id", "hs_analytics_source"],
+  "sorts": [{ "propertyName": "createdate", "direction": "ASCENDING" }],
+  "limit": 100
+}
