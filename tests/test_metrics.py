@@ -49,3 +49,7 @@ def test_sample_file_runs_via_cli(capsys):
     assert main(["metrics", "speed-to-lead", str(SAMPLE)]) == 0
     out = capsys.readouterr().out
     assert "median" in out.lower()
+
+
+def test_cli_missing_file_exits_2(tmp_path):
+    assert main(["metrics", "speed-to-lead", str(tmp_path / "nope.csv")]) == 2

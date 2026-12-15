@@ -11,7 +11,7 @@ Run in Workbench, the Developer Console query editor, or `sf data query --file <
 | File | Gives you | Notes |
 |---|---|---|
 | [`01_leads_created.soql`](salesforce/01_leads_created.soql) | Every lead in the window | `Id` and `CreatedDate` are the left side of the join |
-| [`02_first_human_touch.soql`](salesforce/02_first_human_touch.soql) | Earliest call or email per lead, by a person | Set the integration user's profile name so sequence and sync tasks don't count. Window is 35 days so leads created late in the 28 still get a week to be touched. Aggregate queries return at most 2,000 rows; on bigger orgs run it per week |
+| [`02_first_human_touch.soql`](salesforce/02_first_human_touch.soql) | Earliest call or email per lead, by a person | Replace `REPLACE_WITH_INTEGRATION_PROFILE` with the integration user's profile name, or sequence and sync tasks quietly count as human touches (the query still runs, so nothing warns you). The window only has to cover the leads' 28 days; 35 is a margin for timezone edges. Aggregate queries return at most 2,000 rows; on bigger orgs run it per week |
 | [`03_meetings_booked.soql`](salesforce/03_meetings_booked.soql) | Leads with any meeting booked | If meetings land on Contact after conversion, add a second query on `Who.Type = 'Contact'` |
 | [`04_meetings_held.soql`](salesforce/04_meetings_held.soql) | Leads with a held meeting | There is no standard "held" field. Use whatever the team uses (a checkbox, an outcome picklist, or the meeting tool's field) |
 | [`05_leads_to_opportunity.soql`](salesforce/05_leads_to_opportunity.soql) | Converted leads with an opportunity, by source | 90-day window because opportunities lag |

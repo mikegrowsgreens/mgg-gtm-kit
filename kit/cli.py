@@ -56,7 +56,11 @@ def _metrics(kind: str, path: str) -> int:
     if kind != "speed-to-lead":
         print(f"unknown metric {kind!r}")
         return 2
-    r = speed_to_lead_csv(path)
+    try:
+        r = speed_to_lead_csv(path)
+    except OSError as e:
+        print(f"cannot read {path}: {e}")
+        return 2
     print(f"leads            {r.leads}")
     print(f"touched          {r.touched}")
     print(f"never touched    {r.untouched}")

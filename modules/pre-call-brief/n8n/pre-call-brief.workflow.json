@@ -58,12 +58,12 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "strict"
+            "typeValidation": "loose"
           },
           "conditions": [
             {
               "id": "c1",
-              "leftValue": "={{ $json.headers[\"x-brief-signature\"] }}",
+              "leftValue": "={{ $json.headers[\"x-brief-signature\"] || \"missing\" }}",
               "rightValue": "={{ $json.expected_signature }}",
               "operator": {
                 "type": "string",

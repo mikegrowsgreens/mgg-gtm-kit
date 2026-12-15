@@ -36,6 +36,18 @@ LISTS = {
     "ai.field_allowlist",
 }
 SECTIONS = ("company", "stack", "icp", "owners", "approvers", "ai", "pilot")
+# Every question in company/_template/profile.yaml. A test keeps the two in sync.
+FIELDS = (
+    "company.name", "company.headcount", "company.motion",
+    "stack.crm", "stack.automation", "stack.routing_tool", "stack.enrichment_tool",
+    "stack.conversation_intel", "stack.crm_ai", "stack.chat",
+    "icp.segments", "icp.regions", "icp.target_titles",
+    "owners.revops", "owners.sales_leader", "owners.it_security", "owners.data_owner",
+    "approvers.automation_changes", "approvers.ai_vendor",
+    "ai.approved_vendor", "ai.dpa_signed", "ai.no_training", "ai.field_allowlist",
+    "ai.retention_days",
+    "pilot.module", "pilot.baseline_weeks", "pilot.holdout_agreed",
+)  # fmt: skip
 
 PRETTY = {
     "workato": "Workato",
@@ -113,7 +125,15 @@ def _validate(profile: dict, report: Report) -> None:
     for section in SECTIONS:
         if not isinstance(profile.get(section), dict):
             report.errors.append(f"{section}: missing section")
-    for path, value in _walk(profile):
+    present = dict(_walk(profile))
+    for path in FIELDS:
+        section = path.split(".")[0]
+        if path not in present and isinstance(profile.get(section), dict):
+            report.errors.append(f"{path}: missing (copy it from the template)")
+    for path in present:
+        if path not in FIELDS and path.split(".")[0] in SECTIONS:
+            report.errors.append(f"{path}: unknown field (typo?)")
+    for path, value in present.items():
         if _unanswered(value):
             report.todos.append(path)
             continue

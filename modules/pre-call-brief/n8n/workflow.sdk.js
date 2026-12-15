@@ -40,9 +40,9 @@ const checkSignature = ifElse({
     name: 'Signature Valid And Fresh?',
     parameters: {
       conditions: {
-        options: { caseSensitive: true, leftValue: '', typeValidation: 'strict' },
+        options: { caseSensitive: true, leftValue: '', typeValidation: 'loose' },
         conditions: [
-          { leftValue: expr('{{ $json.headers["x-brief-signature"] }}'), operator: { type: 'string', operation: 'equals' }, rightValue: expr('{{ $json.expected_signature }}') },
+          { leftValue: expr('{{ $json.headers["x-brief-signature"] || "missing" }}'), operator: { type: 'string', operation: 'equals' }, rightValue: expr('{{ $json.expected_signature }}') },
           { leftValue: expr('{{ Math.abs($now.toSeconds() - Number($json.headers["x-brief-timestamp"])) < 300 }}'), operator: { type: 'boolean', operation: 'true', singleValue: true } }
         ],
         combinator: 'and'

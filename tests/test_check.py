@@ -191,6 +191,28 @@ def test_missing_section_is_an_error():
     assert any("ai" in e for e in check(p).errors)
 
 
+def test_missing_field_is_an_error_not_complete():
+    p = complete_profile()
+    del p["stack"]["crm"]
+    report = check(p)
+    assert any("stack.crm" in e and "missing" in e for e in report.errors)
+    assert not report.ok
+
+
+def test_misspelled_field_is_flagged():
+    p = complete_profile()
+    p["stack"]["crn"] = p["stack"].pop("crm")
+    errors = check(p).errors
+    assert any("stack.crn" in e for e in errors)
+    assert any("stack.crm" in e for e in errors)
+
+
+def test_fields_list_matches_template():
+    from kit.check import FIELDS, _walk
+
+    assert set(FIELDS) == {path for path, _ in _walk(load_profile(TEMPLATE))}
+
+
 def test_pilot_module_must_be_a_known_module():
     p = complete_profile(**{"pilot.module": "everything"})
     assert any("pilot.module" in e for e in check(p).errors)

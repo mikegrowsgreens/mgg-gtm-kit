@@ -39,6 +39,8 @@ Only after the module is approved (see [talking to RevOps and IT](../../playbook
 
 ## Known gaps
 
+- **Check on import:** the Crypto node must write the HMAC to `expected_signature`. If your n8n version writes it to `data`, every request gets a 401; point the If node at that field instead.
+- The signed string joins fields with `.`, which can also appear inside them, and a signed request can be replayed inside the 5-minute window. Dedupe on `meeting_id` before relying on it.
 - The signature compare in the If node is a plain string compare, not constant-time. Fine behind header auth and a freshness window; use a Code node with `crypto.timingSafeEqual` if your security team wants it.
 - No dedupe on `meeting_id` yet. Add a Data Table or Redis check if the sender retries.
 - No "no CRM match" branch yet; an empty CRM response produces a brief with blanks.
