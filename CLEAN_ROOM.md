@@ -21,7 +21,7 @@ This kit has to be provably mine, made before any employer, and free of anything
 
 ## How it's enforced
 
-- [`scripts/guard.py`](scripts/guard.py) runs in CI and fails on secrets, Google file IDs, non-example emails, phone numbers, blocked names, and any `company/` folder other than `_template` and `demo`.
+- [`scripts/guard.py`](scripts/guard.py) runs in CI and fails on secrets, Google file IDs, non-example emails (plain or spelled out), phone numbers, blocked names (including lookalike spellings), files it can't read, and any `company/` folder other than `_template` and `demo`.
 - gitleaks runs in CI on every push.
 - Git history is the record of when each piece was written.
 

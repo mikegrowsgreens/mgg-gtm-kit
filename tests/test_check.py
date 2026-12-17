@@ -243,3 +243,64 @@ def test_load_profile_rejects_non_mapping(tmp_path):
     f.write_text("- a\n- b\n")
     with pytest.raises(ValueError):
         load_profile(f)
+
+
+# --- contradictory stack combos (warnings, not errors) ----------------------
+
+
+def warned(report, *needles):
+    return any(all(n in w for n in needles) for w in report.warnings)
+
+
+def test_demo_profile_has_no_warnings():
+    assert check(load_profile(DEMO)).warnings == []
+
+
+def test_automation_none_alongside_a_tool_warns():
+    report = check(complete_profile(**{"stack.automation": ["none", "workato"]}))
+    assert warned(report, "stack.automation", "none")
+    assert report.ok  # a warning doesn't block
+
+
+def test_salesforce_flow_without_salesforce_warns():
+    report = check(complete_profile(**{"stack.crm": "hubspot", "stack.automation": ["salesforce_flow"]}))
+    assert warned(report, "salesforce_flow", "stack.crm")
+
+
+def test_crm_ai_for_the_other_crm_warns():
+    report = check(complete_profile(**{"stack.crm": "hubspot", "stack.crm_ai": "agentforce"}))
+    assert warned(report, "stack.crm_ai", "agentforce")
+    report = check(complete_profile(**{"stack.crm": "salesforce", "stack.crm_ai": "hubspot_breeze"}))
+    assert warned(report, "stack.crm_ai", "hubspot_breeze")
+
+
+def test_pilot_build_with_no_automation_tool_warns():
+    report = check(
+        complete_profile(
+            **{
+                "stack.automation": ["none"],
+                "stack.routing_tool": "none",
+                "pilot.module": "speed-to-lead-routing",
+            }
+        )
+    )
+    assert warned(report, "pilot.module", "speed-to-lead-routing", "stack.automation")
+
+
+def test_pilot_on_native_module_does_not_warn():
+    report = check(complete_profile(**{"stack.automation": ["none"], "stack.routing_tool": "chili_piper"}))
+    assert not warned(report, "pilot.module")
+
+
+def test_ai_safeguards_claimed_without_a_vendor_warns():
+    report = check(complete_profile(**{"ai.approved_vendor": "none", "ai.dpa_signed": True}))
+    assert warned(report, "ai.dpa_signed", "ai.approved_vendor")
+
+
+def test_cli_prints_warnings_without_changing_exit_code(tmp_path, capsys):
+    p = complete_profile(**{"stack.automation": ["none", "zapier"]})
+    f = tmp_path / "p.yaml"
+    f.write_text(yaml.safe_dump(p))
+    assert main(["check", str(f)]) == 0
+    out = capsys.readouterr().out
+    assert "WARNINGS" in out and "[!]" in out

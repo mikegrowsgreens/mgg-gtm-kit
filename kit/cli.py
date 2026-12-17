@@ -33,6 +33,11 @@ def _check(path: str) -> int:
         for t in report.todos:
             print(f"  [ ] {t}")
         print()
+    if report.warnings:
+        print(f"WARNINGS ({len(report.warnings)} answers that contradict each other)")
+        for w in report.warnings:
+            print(f"  [!] {w}")
+        print()
 
     print("MODULES")
     width = max(len(m.name) for m in report.modules)

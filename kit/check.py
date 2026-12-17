@@ -85,6 +85,7 @@ class Module:
 class Report:
     todos: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)  # contradictions; shown, never block
     modules: list[Module] = field(default_factory=list)
 
     @property
@@ -248,8 +249,39 @@ def _brief(profile: dict) -> Module:
     return Module(name, "build", how, BRIEF_REF, " ".join(notes))
 
 
+CRM_AI_FOR = {"agentforce": "salesforce", "hubspot_breeze": "hubspot"}
+
+
+def _contradictions(profile: dict, modules: list[Module]) -> list[str]:
+    """Answers that are each valid but can't all be true together."""
+    out = []
+    crm = _get(profile, "stack.crm")
+    tools = _get(profile, "stack.automation")
+    tools = tools if isinstance(tools, list) else []
+    if "none" in tools and len(tools) > 1:
+        out.append("stack.automation: lists 'none' alongside a tool; pick one")
+    if "salesforce_flow" in tools and crm in ("hubspot", "other"):
+        out.append(f"stack.automation: salesforce_flow needs Salesforce, but stack.crm is {crm}")
+    crm_ai = _get(profile, "stack.crm_ai")
+    if crm_ai in CRM_AI_FOR and crm in ENUMS["stack.crm"] and CRM_AI_FOR[crm_ai] != crm:
+        out.append(f"stack.crm_ai: {crm_ai} runs inside {CRM_AI_FOR[crm_ai]}, but stack.crm is {crm}")
+    pilot = _get(profile, "pilot.module")
+    chosen = next((m for m in modules if m.name == pilot), None)
+    if chosen and chosen.path == "build" and tools and not _automation(profile):
+        out.append(
+            f"pilot.module: {pilot} needs a build, but stack.automation is none; "
+            "agree hosting with IT before the pilot, or pick a native module"
+        )
+    if _get(profile, "ai.approved_vendor") == "none":
+        claimed = [f for f in ("ai.dpa_signed", "ai.no_training") if _get(profile, f) is True]
+        if claimed:
+            out.append(f"{', '.join(claimed)}: true, but ai.approved_vendor is none")
+    return out
+
+
 def check(profile: dict) -> Report:
     report = Report()
     _validate(profile, report)
     report.modules = [_routing(profile), _enrich(profile), _brief(profile)]
+    report.warnings = _contradictions(profile, report.modules)
     return report

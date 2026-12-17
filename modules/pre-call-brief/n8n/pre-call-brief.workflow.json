@@ -17,7 +17,9 @@
         "path": "pre-call-brief",
         "authentication": "headerAuth",
         "responseMode": "responseNode",
-        "options": {}
+        "options": {
+          "rawBody": true
+        }
       },
       "credentials": {
         "httpHeaderAuth": {
@@ -28,25 +30,22 @@
     },
     {
       "id": "a2",
-      "name": "Compute Expected Signature",
-      "type": "n8n-nodes-base.crypto",
-      "typeVersion": 1,
+      "name": "Verify Signature (constant-time)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         220,
         0
       ],
       "parameters": {
-        "action": "hmac",
-        "type": "SHA256",
-        "value": "={{ [$json.headers[\"x-brief-timestamp\"], $json.body.meeting_id, $json.body.contact_email, $json.body.meeting_title].join(\"\\n\") }}",
-        "secret": "={{ $env.BRIEF_SIGNING_SECRET }}",
-        "dataPropertyName": "expected_signature",
-        "encoding": "hex"
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Verify the sender's HMAC-SHA256 over `${timestamp}.${rawBody}`.\n// Constant-time compare, 5-minute window both ways, secret of at least 32 characters.\n// Needs the webhook's Raw Body option on, and NODE_FUNCTION_ALLOW_BUILTIN to include crypto.\nconst crypto = require('crypto');\nconst WINDOW_SECONDS = 300;\nconst reject = (reason) => [{ json: { valid: false, reason } }];\n\nconst secret = String($env.BRIEF_SIGNING_SECRET || '');\nif (secret.length < 32) return reject('signing secret unset or under 32 characters');\n\nconst headers = $input.first().json.headers || {};\nconst ts = String(headers['x-brief-timestamp'] || '');\nconst sig = String(headers['x-brief-signature'] || '').toLowerCase();\nif (!/^\\d{1,12}$/.test(ts)) return reject('missing or malformed timestamp');\nconst age = Math.floor(Date.now() / 1000) - Number(ts);\nif (age > WINDOW_SECONDS) return reject('stale timestamp');\nif (age < -WINDOW_SECONDS) return reject('timestamp in the future');\n\nlet raw;\ntry {\n  raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\n} catch (e) {\n  return reject('raw body missing; turn on the webhook Raw Body option');\n}\n\nconst expected = Buffer.from(crypto.createHmac('sha256', secret).update(`${ts}.${raw}`).digest('hex'));\nconst given = Buffer.from(sig);\nif (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {\n  return reject('bad signature');\n}\n\nlet body;\ntry {\n  body = JSON.parse(raw);\n} catch (e) {\n  return reject('body is not JSON');\n}\nif (!body || typeof body.meeting_id !== 'string' || typeof body.contact_email !== 'string') {\n  return reject('meeting_id and contact_email are required');\n}\nreturn [{\n  json: {\n    valid: true,\n    meeting_id: body.meeting_id,\n    meeting_title: String(body.meeting_title || ''),\n    contact_email: body.contact_email,\n    start_time: String(body.start_time || ''),\n  },\n}];"
       }
     },
     {
       "id": "a3",
-      "name": "Signature Valid And Fresh?",
+      "name": "Signature Valid?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
@@ -58,31 +57,12 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "loose"
+            "typeValidation": "strict"
           },
           "conditions": [
             {
               "id": "c1",
-              "leftValue": "={{ $json.headers[\"x-brief-signature\"] || \"missing\" }}",
-              "rightValue": "={{ $json.expected_signature }}",
-              "operator": {
-                "type": "string",
-                "operation": "equals"
-              }
-            },
-            {
-              "id": "c2",
-              "leftValue": "={{ Math.abs($now.toSeconds() - Number($json.headers[\"x-brief-timestamp\"])) < 300 }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            },
-            {
-              "id": "c3",
-              "leftValue": "={{ String($env.BRIEF_SIGNING_SECRET || \"\").length >= 32 }}",
+              "leftValue": "={{ $json.valid === true }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -129,12 +109,31 @@
       }
     },
     {
+      "id": "a9",
+      "name": "Drop Repeat Meetings (meeting_id)",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -120
+      ],
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "logic": "removeItemsWithAlreadySeenKeyValues",
+        "dedupeValue": "={{ $json.meeting_id }}",
+        "options": {
+          "scope": "node",
+          "historySize": 10000
+        }
+      }
+    },
+    {
       "id": "a6",
       "name": "Read CRM Context (GET only)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        880,
+        1100,
         -120
       ],
       "parameters": {
@@ -148,7 +147,7 @@
           "parameters": [
             {
               "name": "email",
-              "value": "={{ $('Meeting Booked Webhook').item.json.body.contact_email }}"
+              "value": "={{ $('Verify Signature (constant-time)').first().json.contact_email }}"
             }
           ]
         },
@@ -161,6 +160,55 @@
           "id": "",
           "name": "CRM Read-Only Token"
         }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a10",
+      "name": "Shape CRM Fields (allowlist + Slack escape)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        -120
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Keep only allowlisted CRM fields and escape &, <, > so Slack can't be fed links or mentions.\nconst ALLOWED = [\n  'account_name', 'segment', 'employee_count', 'owner_name',\n  'open_opportunity_stage', 'last_activity_date', 'score_reasons',\n];\nconst esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst meeting = $('Verify Signature (constant-time)').first().json;\nconst record = $input.all().map((i) => i.json).find((j) => j && j.account_name) || null;\nconst out = {\n  matched: Boolean(record),\n  meeting_id: meeting.meeting_id,\n  meeting_title: esc(meeting.meeting_title),\n};\nfor (const f of ALLOWED) out[f] = record ? esc(record[f]) : '';\nreturn [{ json: out }];"
+      }
+    },
+    {
+      "id": "a11",
+      "name": "CRM Match?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        -120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "m1",
+              "leftValue": "={{ $json.matched === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       }
     },
     {
@@ -169,8 +217,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1100,
-        -120
+        1760,
+        -220
       ],
       "parameters": {
         "mode": "manual",
@@ -181,7 +229,32 @@
               "id": "b1",
               "name": "brief",
               "type": "string",
-              "value": "=*Pre-call brief* for {{ $('Meeting Booked Webhook').item.json.body.meeting_title }}\nAccount: {{ $json.account_name }} ({{ $json.segment }}, {{ $json.employee_count }} employees)\nOwner: {{ $json.owner_name }} | Stage: {{ $json.open_opportunity_stage || \"no open opp\" }}\nLast touch: {{ $json.last_activity_date }}\nWhy now: {{ $json.score_reasons }}\nInternal only. Do not forward."
+              "value": "=*Pre-call brief* for {{ $json.meeting_title }}\nAccount: {{ $json.account_name }} ({{ $json.segment }}, {{ $json.employee_count }} employees)\nOwner: {{ $json.owner_name }} | Stage: {{ $json.open_opportunity_stage || \"no open opp\" }}\nLast touch: {{ $json.last_activity_date }}\nWhy now: {{ $json.score_reasons }}\nInternal only. Do not forward."
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a12",
+      "name": "Build No-Match Note",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1760,
+        -20
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "n1",
+              "name": "brief",
+              "type": "string",
+              "value": "=*Pre-call brief* for {{ $json.meeting_title }}\nNo CRM record for this attendee. Look them up before the call.\nInternal only. Do not forward."
             }
           ]
         },
@@ -194,7 +267,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.7,
       "position": [
-        1320,
+        1980,
         -120
       ],
       "parameters": {
@@ -232,7 +305,7 @@
       "parameters": {
         "width": 520,
         "height": 180,
-        "content": "## Pre-call brief (reference)\nRead-only. Reads the CRM, posts one message to an internal Slack channel. Never contacts a prospect.\nSet env: BRIEF_SIGNING_SECRET, CRM_READ_BASE_URL, BRIEF_SLACK_CHANNEL_ID. Keep inactive until the pilot is approved. See ../SETUP.md."
+        "content": "## Pre-call brief (reference)\nRead-only. Reads the CRM, posts one message to an internal Slack channel. Never contacts a prospect.\nSet env: BRIEF_SIGNING_SECRET, CRM_READ_BASE_URL, BRIEF_SLACK_CHANNEL_ID. Allow the crypto builtin in Code nodes (NODE_FUNCTION_ALLOW_BUILTIN=crypto). Keep inactive until the pilot is approved. See ../SETUP.md."
       }
     }
   ],
@@ -241,25 +314,25 @@
       "main": [
         [
           {
-            "node": "Compute Expected Signature",
+            "node": "Verify Signature (constant-time)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Compute Expected Signature": {
+    "Verify Signature (constant-time)": {
       "main": [
         [
           {
-            "node": "Signature Valid And Fresh?",
+            "node": "Signature Valid?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Signature Valid And Fresh?": {
+    "Signature Valid?": {
       "main": [
         [
           {
@@ -281,6 +354,17 @@
       "main": [
         [
           {
+            "node": "Drop Repeat Meetings (meeting_id)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drop Repeat Meetings (meeting_id)": {
+      "main": [
+        [
+          {
             "node": "Read CRM Context (GET only)",
             "type": "main",
             "index": 0
@@ -292,7 +376,36 @@
       "main": [
         [
           {
+            "node": "Shape CRM Fields (allowlist + Slack escape)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape CRM Fields (allowlist + Slack escape)": {
+      "main": [
+        [
+          {
+            "node": "CRM Match?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM Match?": {
+      "main": [
+        [
+          {
             "node": "Build Brief (allowlisted fields)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build No-Match Note",
             "type": "main",
             "index": 0
           }
@@ -300,6 +413,17 @@
       ]
     },
     "Build Brief (allowlisted fields)": {
+      "main": [
+        [
+          {
+            "node": "Post Brief To Internal Channel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build No-Match Note": {
       "main": [
         [
           {

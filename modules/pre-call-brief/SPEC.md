@@ -37,18 +37,29 @@ JSON Schema: [`schema.json`](schema.json). Summary:
 
 ## Steps
 
-1. **Authenticate.** Shared-secret header on the webhook, plus an HMAC-SHA256 signature over `timestamp`, `meeting_id`, `contact_email` and `meeting_title` joined with newlines, using a second secret of at least 32 characters. Reject if the signature doesn't match or the timestamp is more than 5 minutes old. Respond 401 and stop.
+1. **Authenticate.** Shared-secret header on the webhook, plus an HMAC-SHA256 signature over the string `` `${timestamp}.${rawBody}` `` (the `x-brief-timestamp` header in unix seconds, a dot, then the exact request body bytes), using a second secret of at least 32 characters. Compare in constant time (`crypto.timingSafeEqual`, after checking both are the same length, since it throws otherwise). Reject if the signature doesn't match or the timestamp is more than 5 minutes old **or** more than 5 minutes in the future. Respond 401 and stop.
 2. **Acknowledge** with 202 so the sender doesn't retry.
-3. **Read** account context by contact email. GET only, read-only token.
-4. **Build** the brief from allowlisted fields only. Mark it "Internal only. Do not forward."
-5. **(Optional, gated) Summarise** with the approved AI vendor, sending only allowlisted fields.
-6. **Post** to the internal channel.
+3. **Dedupe** on `meeting_id`. A meeting already seen gets its 202 and nothing else. This also closes replays inside the 5-minute window.
+4. **Read** account context by contact email. GET only, read-only token.
+5. **Shape** the CRM response: keep allowlisted fields only and escape `&`, `<`, `>` (to `&amp;`, `&lt;`, `&gt;`) in every CRM field and the meeting title, so a field set from a web form can't inject Slack links or mentions.
+6. **Build** the brief, or the no-match note if there's no CRM record. Mark it "Internal only. Do not forward."
+7. **(Optional, gated) Summarise** with the approved AI vendor, sending only allowlisted fields.
+8. **Post** to the internal channel.
+
+### Signature check: where the result lives
+
+n8n's Crypto node can't do this check. Its current version (v2) has no HMAC action at all, only encrypt and decrypt, and v1's HMAC writes a hex string that then has to be compared with a plain, non-constant-time string compare. So the reference does the whole check in one Code node, `Verify Signature (constant-time)`, which emits exactly one item:
+
+- pass: `{ valid: true, meeting_id, meeting_title, contact_email, start_time }`, parsed from the verified raw body
+- fail: `{ valid: false, reason }`
+
+The If node after it checks `$json.valid === true`. Nothing downstream reads the webhook's own output, so unverified input never reaches the CRM or Slack. The Code node needs the webhook's **Raw Body** option on (the bytes arrive as binary property `data`) and the host to allow the `crypto` builtin (`NODE_FUNCTION_ALLOW_BUILTIN=crypto`). Without either, every request gets a 401.
 
 ## Failure handling
 
-- **No match in the CRM:** post a short "no CRM record for this attendee" note, so the rep knows to look.
+- **No match in the CRM:** post a short "no CRM record for this attendee" note, so the rep knows to look. Never a brief full of blanks.
 - **CRM timeout or error:** no brief, and an alert to the module owner. Never post partial data that looks complete.
-- **Duplicate webhooks:** dedupe on `meeting_id` if the sender retries.
+- **Duplicate webhooks:** dedupe on `meeting_id`. Retries and replays get a 202 and no second post.
 - **Kill switch:** deactivate the workflow or revoke the webhook header credential.
 
 ## How it's measured

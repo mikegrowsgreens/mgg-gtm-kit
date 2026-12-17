@@ -11,17 +11,8 @@ Drafts for later modules and fixes. Nothing here is built.
 
 ## Pre-call brief fixes
 
-- "No CRM match" branch with a short note instead of a brief full of blanks.
-- Dedupe on `meeting_id`.
-- Constant-time signature compare in a Code node.
 - Optional AI summary node, gated by the profile's AI section.
 - Teams variant.
-- Escape `&`, `<`, `>` in CRM fields before posting to Slack.
-
-## Guard
-
-- Phone numbers without separators and international formats.
-- Obfuscated emails (`name at domain dot com`) and non-ASCII spellings of blocked names.
 
 ## Verification still to do
 
