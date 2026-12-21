@@ -1,6 +1,6 @@
 # Dev org sample
 
-**Test data.** Exports from a Salesforce Developer Edition org loaded with synthetic leads and with call and email tasks planted at known minutes. Exported 2026-12-21 with the queries as committed in the folder above. Record IDs are replaced with fake ones in the same shape (`00Q…` leads, `003…` contacts, `005…` users) and the owner name with `Test Rep`. Timestamps and lead sources are as exported.
+**Test data.** Exports from a Salesforce Developer Edition org loaded with synthetic leads and with call and email tasks planted at known minutes. Exported 2026-12-21 with the queries as committed in the folder above. Record IDs are replaced with fake ones in the same shape (`00Q…` leads, `003…` contacts, `005…` users) and the owner name with `Test Rep`. Timestamps and lead sources are as exported. `02` and `02b` files have one row per task.
 
 | File | Query | Exclude list |
 |---|---|---|

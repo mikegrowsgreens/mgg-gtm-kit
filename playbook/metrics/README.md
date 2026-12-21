@@ -11,7 +11,7 @@ Run in Workbench, the Developer Console query editor, or `sf data query --file <
 | File | Gives you | Notes |
 |---|---|---|
 | [`01_leads_created.soql`](salesforce/01_leads_created.soql) | Every lead in the window | Left side of the join. `ConvertedContactId` is there so converted leads can be joined to `02b` |
-| [`02_first_human_touch.soql`](salesforce/02_first_human_touch.soql) | Earliest call or email per unconverted lead, logged by a user who isn't an automation user | Fill in the `NOT IN` list with every automation profile in the org (see [which users to exclude](#which-users-to-exclude)), or sequence and sync tasks quietly count as human touches. The query still runs with the placeholders in, so nothing warns you. The window only has to cover the leads' 28 days; 35 is a margin for timezone edges. Aggregate queries return at most 2,000 rows; on bigger orgs run it per week |
+| [`02_first_human_touch.soql`](salesforce/02_first_human_touch.soql) | Every call or email task on an unconverted lead, one row per task, logged by a user who isn't an automation user | Fill in the `NOT IN` list with every automation profile in the org (see [which users to exclude](#which-users-to-exclude)), or sequence and sync tasks quietly count as human touches. The query still runs with the placeholders in, so nothing warns you. The window only has to cover the leads' 28 days; 35 is a margin for timezone edges. One row per task, not one per lead, so `join` can drop touches from before the lead existed ([why](#touches-from-before-the-lead-existed)). Over 10,000 rows, `sf` suggests `sf data export bulk`; I haven't run these queries that way |
 | [`02b_first_human_touch_converted.soql`](salesforce/02b_first_human_touch_converted.soql) | The same for converted leads | Conversion moves a lead's tasks to the new Contact, so `02` can't see them. Without this, every converted lead counts as never touched. Same `NOT IN` list |
 | [`03_meetings_booked.soql`](salesforce/03_meetings_booked.soql) | Unconverted leads with a meeting booked in the window | Add `03b` |
 | [`03b_meetings_booked_converted.soql`](salesforce/03b_meetings_booked_converted.soql) | Converted leads (created in the last 90 days) with a meeting booked in the window | Meetings move to the Contact on conversion too. A lead is in `03` or `03b`, never both, so add the two counts |
@@ -19,7 +19,7 @@ Run in Workbench, the Developer Console query editor, or `sf data query --file <
 | [`04b_meetings_held_converted.soql`](salesforce/04b_meetings_held_converted.soql) | The same for converted leads | Add to `04` |
 | [`05_leads_to_opportunity.soql`](salesforce/05_leads_to_opportunity.soql) | Converted leads with an opportunity, by source | 90-day window because opportunities lag |
 
-Aggregates have no aliases on purpose: `sf data query --result-format csv` (CLI 2.162) prints an empty column for an aliased aggregate. The CSV headers come out as `min(CreatedDate)`, `count_distinct(WhoId)` and `count(Id)`.
+Aggregates have no aliases on purpose: `sf data query --result-format csv` (CLI 2.162) prints an empty column for an aliased aggregate. The CSV headers come out as `count_distinct(WhoId)` and `count(Id)`.
 
 ### Speed to lead from three queries
 
@@ -29,12 +29,18 @@ Aggregates have no aliases on purpose: `sf data query --result-format csv` (CLI 
    kit metrics join 01.csv 02.csv 02b.csv -o joined.csv
    kit metrics speed-to-lead joined.csv
    ```
-   `join` takes each lead's first touch from `02` where `02.WhoId = 01.Id`, and from `02b` where `02b.WhoId = 01.ConvertedContactId` (conversion moves a lead's tasks to the Contact). If both match, the earlier one wins. Leads with no match get a blank `first_touch_at` and count as never touched.
+   `join` matches tasks from `02` where `02.WhoId = 01.Id`, and from `02b` where `02b.WhoId = 01.ConvertedContactId` (conversion moves a lead's tasks to the Contact). A lead's first touch is its earliest matched task at or after the lead's `CreatedDate`. Leads with none get a blank `first_touch_at` and count as never touched. Tasks dated before the lead are skipped and counted in a `touches_before_created` column, and `join` says how many it skipped.
 3. Read `% under 5 min` next to the never-touched share. The percentage only counts leads someone touched, so a team that never calls half its leads can still score well on it. `kit metrics` prints the share and warns above 20%.
 
 The `+0000` timestamps Salesforce exports are read as they are. Files must be UTF-8; an Excel byte-order mark is fine.
 
 To see the whole thing work before touching your org, run it on the [dev org sample](salesforce/devorg-sample/) (instructions in [DEV-ORG-RUN.md](salesforce/DEV-ORG-RUN.md#reproduce-it-in-60-seconds)).
+
+### Touches from before the lead existed
+
+A lead converted onto a Contact you already had brings that Contact's history with it: last year's calls are on the same `WhoId`. A merge can do the same to a lead, when the surviving lead is the newer one. Those tasks aren't a response to this lead, so `join` skips anything dated before the lead's `CreatedDate`. That's why `02` and `02b` return one row per task. A `MIN(CreatedDate)` per `WhoId` can't do this in SOQL: the aggregate can't compare each task with its own lead's created date, and the minimum hides any later touch.
+
+If you feed `join` an older `MIN(CreatedDate)` export, it still reads it. A first touch before the lead was created then shows up in `kit metrics` as `before created`, is left out of the median, and comes with a warning to re-export. It isn't counted as a bad row. The dev org sample has no such touches.
 
 ### What 02 counts
 

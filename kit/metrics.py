@@ -32,6 +32,7 @@ class SpeedToLead:
     bad_rows: int
     median_minutes: float | None
     pct_under_5: float | None
+    before_created: int = 0
 
     @property
     def pct_never_touched(self) -> float | None:
@@ -46,10 +47,15 @@ class SpeedToLead:
                 f"{p}% of leads were never touched. % under 5 min counts touched leads only, "
                 "so report it next to this number."
             )
-        if self.bad_rows:
+        if self.before_created:
             out.append(
-                f"{self.bad_rows} rows skipped as bad: unparseable date, or a touch before the lead existed."
+                f"{self.before_created} leads have a first touch dated before the lead was created "
+                "(a lead converted onto, or merged into, an older record). They are left out of the median. "
+                "Export 02 and 02b one row per task and join again: "
+                "join skips touches before the lead existed."
             )
+        if self.bad_rows:
+            out.append(f"{self.bad_rows} rows skipped as bad: missing or unparseable date.")
         return out
 
 
@@ -74,7 +80,7 @@ def speed_to_lead(rows) -> SpeedToLead:
     if rows:
         _require(rows[0].keys(), REQUIRED, "the export")
     minutes: list[float] = []
-    leads = untouched = bad = 0
+    leads = untouched = bad = before = 0
     for row in rows:
         leads += 1
         try:
@@ -91,12 +97,12 @@ def speed_to_lead(rows) -> SpeedToLead:
             continue
         delta = (touched - created).total_seconds() / 60
         if delta < 0:
-            bad += 1
+            before += 1
             continue
         minutes.append(delta)
     med = round(median(minutes), 1) if minutes else None
     pct = round(100 * sum(m < 5 for m in minutes) / len(minutes), 1) if minutes else None
-    return SpeedToLead(leads, len(minutes), untouched, bad, med, pct)
+    return SpeedToLead(leads, len(minutes), untouched, bad, med, pct, before)
 
 
 def read_csv(path: str | Path) -> tuple[list[str], list[dict]]:
@@ -120,60 +126,80 @@ def speed_to_lead_csv(path: str | Path) -> SpeedToLead:
     return speed_to_lead(rows)
 
 
-def _touch_column(columns: list[str], path) -> str:
-    for c in columns:
-        if c.lower().startswith("min(") or c.lower() == "expr0":
-            return c
-    raise MetricsError(
-        f"{path} has no first-touch column (MIN(CreatedDate), exported as min(CreatedDate)). "
-        f"Found: {', '.join(columns) or 'none'}"
-    )
+def _touches(path) -> tuple[dict[str, list[str]], bool]:
+    """WhoId -> touch times, and whether the file is one row per task.
 
-
-def _touches(path) -> dict[str, str]:
+    02 and 02b export one row per task (WhoId, CreatedDate). An older export with one
+    MIN(CreatedDate) per WhoId still reads, but its minimum can predate the lead."""
     columns, rows = read_csv(path)
     _require(columns, ("WhoId",), str(path))
-    col = _touch_column(columns, path)
-    return {r["WhoId"]: r[col] for r in rows if r.get("WhoId")}
-
-
-def _earliest(*values: str | None) -> str:
-    present = [v for v in values if v]
-    if not present:
-        return ""
-
-    def key(v: str) -> datetime:
-        try:
-            return _parse(v) or LATEST
-        except ValueError:
-            return (
-                LATEST  # unparseable: keep it only if nothing else exists, and speed_to_lead counts it as bad
+    if "CreatedDate" in columns:
+        col, per_task = "CreatedDate", True
+    else:
+        agg = [c for c in columns if c.lower().startswith("min(") or c.lower() == "expr0"]
+        if not agg:
+            raise MetricsError(
+                f"{path} has no touch time column (CreatedDate, one row per task). "
+                f"Found: {', '.join(columns) or 'none'}"
             )
+        col, per_task = agg[0], False
+    out: dict[str, list[str]] = {}
+    for r in rows:
+        if r.get("WhoId") and r.get(col):
+            out.setdefault(r["WhoId"], []).append(r[col])
+    return out, per_task
 
-    return min(present, key=key)
+
+def _key(v: str) -> datetime:
+    try:
+        return _parse(v) or LATEST
+    except ValueError:
+        return LATEST  # unparseable: kept only if nothing else exists, and speed_to_lead counts it as bad
+
+
+def _first_touch(created: str, touches: list[str], per_task: bool) -> tuple[str, int]:
+    """Earliest touch at or after the lead was created, and how many earlier ones were skipped.
+
+    A Contact can have tasks from before the lead existed (the lead was converted onto it, or merged
+    into it). Those aren't a response to this lead. With an aggregate export they can't be told
+    apart, so the minimum passes through and speed_to_lead counts it as touched before created."""
+    if not touches:
+        return "", 0
+    try:
+        start = _parse(created)
+    except ValueError:
+        start = None
+    if not per_task or start is None:
+        return min(touches, key=_key), 0
+    after = [t for t in touches if _key(t) >= start]
+    return (min(after, key=_key) if after else ""), len(touches) - len(after)
 
 
 def join(leads_path, touches_path, converted_path=None) -> list[dict]:
-    """01 + 02 + 02b -> rows of lead_id, created_at, first_touch_at.
+    """01 + 02 + 02b -> rows of lead_id, created_at, first_touch_at, touches_before_created.
 
-    A lead's touch is matched on 02.WhoId = 01.Id. A converted lead's tasks move to its Contact,
-    so it is also matched on 02b.WhoId = 01.ConvertedContactId; the earlier of the two wins."""
+    A lead's touches are matched on 02.WhoId = 01.Id. A converted lead's tasks move to its Contact,
+    so they are also matched on 02b.WhoId = 01.ConvertedContactId. The first touch is the earliest
+    one at or after the lead's CreatedDate; earlier ones are counted, not used."""
     columns, leads = read_csv(leads_path)
     _require(columns, ("Id", "CreatedDate"), str(leads_path))
     if converted_path is not None:
         _require(columns, ("ConvertedContactId",), f"{leads_path} (needed to join {converted_path})")
-    on_lead = _touches(touches_path)
-    on_contact = _touches(converted_path) if converted_path is not None else {}
+    on_lead, lead_per_task = _touches(touches_path)
+    on_contact, contact_per_task = _touches(converted_path) if converted_path is not None else ({}, True)
     out = []
     for lead in leads:
         contact = (lead.get("ConvertedContactId") or "").strip()
+        a, skipped_a = _first_touch(lead["CreatedDate"], on_lead.get(lead["Id"], []), lead_per_task)
+        b, skipped_b = _first_touch(
+            lead["CreatedDate"], on_contact.get(contact, []) if contact else [], contact_per_task
+        )
         out.append(
             {
                 "lead_id": lead["Id"],
                 "created_at": lead["CreatedDate"],
-                "first_touch_at": _earliest(
-                    on_lead.get(lead["Id"]), on_contact.get(contact) if contact else None
-                ),
+                "first_touch_at": min((v for v in (a, b) if v), key=_key, default=""),
+                "touches_before_created": skipped_a + skipped_b,
             }
         )
     return out

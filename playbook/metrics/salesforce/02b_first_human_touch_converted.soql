@@ -1,7 +1,7 @@
-SELECT WhoId, MIN(CreatedDate)
+SELECT WhoId, CreatedDate
 FROM Task
 WHERE WhoId IN (SELECT ConvertedContactId FROM Lead WHERE CreatedDate = LAST_N_DAYS:28)
   AND CreatedDate = LAST_N_DAYS:35
   AND TaskSubtype IN ('Call', 'Email')
   AND CreatedBy.Profile.Name NOT IN ('REPLACE_WITH_INTEGRATION_PROFILE', 'REPLACE_WITH_OTHER_AUTOMATION_PROFILE')
-GROUP BY WhoId
+ORDER BY WhoId, CreatedDate

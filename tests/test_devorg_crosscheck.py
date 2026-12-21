@@ -1,8 +1,9 @@
 """Two implementations must agree on the dev org sample.
 
-One: the SOQL aggregates (02, 02b) joined by `kit metrics join` and scored by `kit metrics`.
+One: the SOQL filters (02, 02b) joined by `kit metrics join` and scored by `kit metrics`.
 Two: written here from scratch, with no kit code: every Task in the window, filtered in Python,
-earliest call or email per lead (through ConvertedContactId for converted leads), its own median.
+earliest call or email per lead at or after it was created (through ConvertedContactId for
+converted leads), its own median.
 Both read the same planted test data (fake IDs). If either is wrong, they disagree."""
 
 import csv
@@ -27,17 +28,18 @@ def _read(name: str) -> list[dict]:
 
 
 def independent(excluded_profiles: set[str]) -> dict[str, datetime | None]:
-    """lead Id -> earliest call/email by a non-excluded user, on the lead or its converted contact."""
-    earliest: dict[str, datetime] = {}
+    """lead Id -> earliest call/email by a non-excluded user, on the lead or its converted contact,
+    not before the lead was created."""
+    by_who: dict[str, list[datetime]] = {}
     for t in _read("tasks_raw.csv"):
         if t["TaskSubtype"] not in ("Call", "Email") or t["CreatedBy.Profile.Name"] in excluded_profiles:
             continue
-        when = _ts(t["CreatedDate"])
-        if t["WhoId"] not in earliest or when < earliest[t["WhoId"]]:
-            earliest[t["WhoId"]] = when
+        by_who.setdefault(t["WhoId"], []).append(_ts(t["CreatedDate"]))
     out = {}
     for lead in _read("01_leads_created.csv"):
-        hits = [earliest[w] for w in (lead["Id"], lead["ConvertedContactId"]) if w and w in earliest]
+        start = _ts(lead["CreatedDate"])
+        hits = [when for w in (lead["Id"], lead["ConvertedContactId"]) if w for when in by_who.get(w, [])]
+        hits = [h for h in hits if h >= start]
         out[lead["Id"]] = min(hits) if hits else None
     return out
 

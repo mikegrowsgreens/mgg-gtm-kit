@@ -75,6 +75,7 @@ def _speed_to_lead(path: str) -> int:
     print(f"leads            {r.leads}")
     print(f"touched          {r.touched}")
     print(f"never touched    {never}")
+    print(f"before created   {r.before_created}  (touch dated before the lead; left out of the median)")
     print(f"bad rows         {r.bad_rows}")
     print(f"median minutes   {r.median_minutes if r.median_minutes is not None else '-'}")
     print(f"% under 5 min    {r.pct_under_5 if r.pct_under_5 is not None else '-'}  (of touched leads)")
@@ -94,12 +95,20 @@ def _join(leads: str, touches: str, converted: str | None, out: str | None) -> i
         return 2
     f = open(out, "w", newline="", encoding="utf-8") if out else sys.stdout
     try:
-        w = csv.DictWriter(f, fieldnames=["lead_id", "created_at", "first_touch_at"], lineterminator="\n")
+        cols = ["lead_id", "created_at", "first_touch_at", "touches_before_created"]
+        w = csv.DictWriter(f, fieldnames=cols, lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
     finally:
         if out:
             f.close()
+    skipped = sum(r["touches_before_created"] for r in rows)
+    if skipped:
+        print(
+            f"skipped {skipped} touches dated before their lead was created "
+            f"({sum(1 for r in rows if r['touches_before_created'])} leads)",
+            file=sys.stderr,
+        )
     if out:
         print(f"wrote {len(rows)} leads to {out}")
     return 0

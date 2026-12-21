@@ -2,7 +2,7 @@
 
 **This is a correctness check, not a speed result.** The org is a Salesforce Developer Edition org loaded with synthetic leads and with call and email tasks placed at minutes chosen in advance. The numbers below show that the queries and `kit metrics` measure that planted data correctly. They say nothing about how fast any real team answers leads.
 
-Run 2026-12-21 19:17 UTC, `sf` CLI 2.162.7, queries as committed in this folder at the time, `REPLACE_WITH_INTEGRATION_PROFILE` set to the org's integration user profile. Re-run of the first pass (commit `971ac21`) to put the output on record. Later the same day `02` and `02b` changed to exclude a list of profiles (`NOT IN`). The files in [`devorg-sample/`](devorg-sample/) were exported again with the queries as committed now, and match the first run row for row.
+Run 2026-12-21 19:17 UTC, `sf` CLI 2.162.7, queries as committed in this folder at the time, `REPLACE_WITH_INTEGRATION_PROFILE` set to the org's integration user profile. Re-run of the first pass (commit `971ac21`) to put the output on record. Later the same day `02` and `02b` changed twice: to exclude a list of profiles (`NOT IN`), then to return one row per task instead of `MIN(CreatedDate)` per lead, so `join` can skip touches from before a lead existed. The files in [`devorg-sample/`](devorg-sample/) were exported again with the queries as committed now. `01` matches the first run row for row, and every number below is unchanged.
 
 ## Reproduce it in 60 seconds
 
@@ -30,6 +30,7 @@ Expected output, integration user excluded:
 leads            144
 touched          30
 never touched    114 (79.2% of leads)
+before created   0  (touch dated before the lead; left out of the median)
 bad rows         0
 median minutes   9.5
 % under 5 min    40.0  (of touched leads)
@@ -55,7 +56,7 @@ Steps from [the metrics README](../README.md#speed-to-lead-from-three-queries): 
 | **Median minutes to first human touch** | **9.5** |
 | **% of touched leads with a first touch under 5 minutes** | **40.0** |
 
-**Independent check, now in CI.** The same numbers were recomputed from a plain export of every Task in the window (no aggregates, no `02`/`02b`), taking each lead's earliest call or email not made by an excluded profile, and going through `ConvertedContactId` for converted leads. That export is committed as [`devorg-sample/tasks_raw.csv`](devorg-sample/tasks_raw.csv) (fake IDs; `WhoId`, `CreatedDate`, `TaskSubtype`, the creator's profile). [`tests/test_devorg_crosscheck.py`](../../../tests/test_devorg_crosscheck.py) is a second implementation, written without any kit code, and it must give the same first touch for every one of the 144 leads as `kit metrics join`, with and without the filter. Both give 30 touched, 9.5 and 40.0% with the filter, and 4.0 and 56.7% without.
+**Independent check, now in CI.** The same numbers were recomputed from a plain export of every Task in the window (no filters in the SOQL, not through `02`/`02b`), taking each lead's earliest call or email not made by an excluded profile and not dated before the lead, and going through `ConvertedContactId` for converted leads. That export is committed as [`devorg-sample/tasks_raw.csv`](devorg-sample/tasks_raw.csv) (fake IDs; `WhoId`, `CreatedDate`, `TaskSubtype`, the creator's profile). [`tests/test_devorg_crosscheck.py`](../../../tests/test_devorg_crosscheck.py) is a second implementation, written without any kit code, and it must give the same first touch for every one of the 144 leads as `kit metrics join`, with and without the filter. Both give 30 touched, 9.5 and 40.0% with the filter, and 4.0 and 56.7% without.
 
 **Why the integration-profile filter matters.** With the placeholder left in (so the filter excludes nothing), sequence emails sent by the integration user count as human touches. The same leads then show a **median of 4.0 minutes and 56.7% under 5**. The team would look more than twice as fast as it is, and nothing warns you. That's why the README tells you to set it.
 
@@ -71,4 +72,15 @@ Steps from [the metrics README](../README.md#speed-to-lead-from-three-queries): 
 
 ## Not kept here
 
-Raw exports aren't committed: they hold org record IDs and a user name. The [`devorg-sample/`](devorg-sample/) copies replace both. The independent Task export and the funnel query exports aren't in it.
+Raw exports aren't committed: they hold org record IDs and a user name. The [`devorg-sample/`](devorg-sample/) copies replace both. The funnel query exports aren't in it.
+
+## Assignment rules on this org
+
+The routing reference sends `Sforce-Auto-Assign: FALSE` on every write, and the [live write test](https://github.com/mikegrowsgreens/lead-routing-crm-sync#tested-against-a-live-org) says the org's Lead assignment rule didn't re-route its upserts with or without the header. That isn't because the org has no rule. Checked 2026-12-21:
+
+- `SELECT Name, Active, SobjectType FROM AssignmentRule` returns an active Lead rule, `Standard`, the one a Developer Edition org starts with.
+- Its two entries (retrieved as metadata) are `Country equals US` and `Country not equal to US`, and both assign to one user. Every lead matches one of them.
+- That user isn't the one the leads were created by. All 148 leads in the org are owned by their creator.
+- Seven probe leads, created and then deleted, all stayed with their creator: REST create with the header absent, `TRUE` and `FALSE`, an sObject Collections create without it, a REST create with `TRUE` and Country set to the US, and an Apex insert with `DMLOptions.assignmentRuleHeader.useDefaultRule = true`.
+
+So on this org the rule didn't fire through any API path tried, including the one Apex documents for running it. I haven't found why. The upshot is the same as the routing test's: this org can't show what `Sforce-Auto-Assign: FALSE` changes. Test it in a sandbox where a rule visibly re-routes a lead created in the UI.
