@@ -49,3 +49,28 @@ def test_reference_links_are_pinned_to_commits():
             text = (mod / doc).read_text()
             for url in re.findall(r"github\.com/mikegrowsgreens/[\w\-]+/tree/(\w+)", text):
                 assert re.fullmatch(r"[0-9a-f]{40}", url), f"{mod.name}/{doc}: unpinned {url}"
+
+
+REFERENCE_REPOS = ("lead-routing-crm-sync", "gtm-enrichment-demo")
+
+
+def _text_files():
+    for p in ROOT.rglob("*"):
+        if p.is_file() and p.suffix in {".md", ".py", ".json", ".yaml", ".js"} and ".venv" not in p.parts:
+            if ".git" not in p.parts and p.name != "test_specs.py":
+                yield p
+
+
+@pytest.mark.parametrize("repo", REFERENCE_REPOS)
+def test_reference_repo_pins_agree(repo):
+    """Every link to a reference repo pins the same commit, and every short hash shown next to it matches."""
+    full, short = set(), set()
+    for p in _text_files():
+        text = p.read_text(errors="ignore")
+        full |= set(re.findall(rf"{repo}/(?:tree|blob|commit)/([0-9a-f]{{40}})", text))
+        for line in text.splitlines():
+            if repo in line:
+                short |= set(re.findall(r"`([0-9a-f]{7})`", line))
+    assert len(full) == 1, f"{repo} is pinned at more than one commit: {sorted(full)}"
+    (sha,) = full
+    assert all(sha.startswith(s) for s in short), f"{repo}: {sorted(short)} don't match {sha[:7]}"

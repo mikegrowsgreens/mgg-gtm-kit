@@ -6,7 +6,7 @@ This kit has to be provably mine, made before any employer, and free of anything
 
 - Writing and code I made on my own time, on my own devices, in 2026, before starting at any company that might use it.
 - Two reference repos, both mine and MIT licensed, linked by commit rather than copied:
-  - [lead-routing-crm-sync @ `9e73cf8`](https://github.com/mikegrowsgreens/lead-routing-crm-sync/tree/9e73cf88678774f0b4e0f726a0bd9486a609e506)
+  - [lead-routing-crm-sync @ `a856249`](https://github.com/mikegrowsgreens/lead-routing-crm-sync/tree/a8562496a9c84c5eab53a810b0d238f73a4ebb32)
   - [gtm-enrichment-demo @ `5a5a6e8`](https://github.com/mikegrowsgreens/gtm-enrichment-demo/tree/5a5a6e8340094688739bbb22e26581113c8b769b)
 - General practice that any GTM engineer would recognise: routing, enrichment, scoring, measuring a pilot.
 
