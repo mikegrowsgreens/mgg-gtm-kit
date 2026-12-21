@@ -1,4 +1,4 @@
-SELECT COUNT(Id) leads, LeadSource
+SELECT COUNT(Id), LeadSource
 FROM Lead
 WHERE CreatedDate = LAST_N_DAYS:90
   AND IsConverted = true

@@ -1,6 +1,6 @@
 # Speed-to-lead routing: spec
 
-Status: **spec + reference build**. The reference is tested on synthetic data and against mocked CRM responses. It has not run against a live org.
+Status: **spec + reference build**. The reference is tested on synthetic data and against mocked CRM responses. Its Salesforce writer also ran against a Developer Edition org on 2026-12-21, except for the client credentials login. The HubSpot writer has not run against a live account.
 
 ## Problem
 
@@ -65,4 +65,4 @@ JSON Schema: [`schema.json`](schema.json). Summary:
 
 ## Reference build
 
-[mikegrowsgreens/lead-routing-crm-sync](https://github.com/mikegrowsgreens/lead-routing-crm-sync/tree/9e73cf88678774f0b4e0f726a0bd9486a609e506) at commit `9e73cf8`. MIT. Python, Postgres and SQL, HubSpot and Salesforce writers, dry run by default. Setup: [SETUP.md](SETUP.md).
+[mikegrowsgreens/lead-routing-crm-sync](https://github.com/mikegrowsgreens/lead-routing-crm-sync/tree/a8562496a9c84c5eab53a810b0d238f73a4ebb32) at commit `a856249`. MIT. Python, Postgres and SQL, HubSpot and Salesforce writers, dry run by default. Setup: [SETUP.md](SETUP.md).

@@ -1,0 +1,4 @@
+SELECT COUNT_DISTINCT(WhoId)
+FROM Event
+WHERE WhoId IN (SELECT ConvertedContactId FROM Lead WHERE CreatedDate = LAST_N_DAYS:90)
+  AND CreatedDate = LAST_N_DAYS:28

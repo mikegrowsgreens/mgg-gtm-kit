@@ -1,6 +1,5 @@
-SELECT COUNT_DISTINCT(WhoId) leadsWithHeldMeeting
+SELECT COUNT_DISTINCT(WhoId)
 FROM Event
 WHERE Who.Type = 'Lead'
   AND ActivityDateTime = LAST_N_DAYS:28
   AND ActivityDateTime < TODAY
-  AND REPLACE_WITH_HELD_FIELD__c = true

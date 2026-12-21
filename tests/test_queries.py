@@ -1,6 +1,6 @@
-"""Static checks on the metric queries. They can't run without an org, so this catches
-the mistakes that would fail on first run: comments in SOQL, semicolons, unbalanced
-parens, lowercase keywords mixed in, bad HubSpot operators, missing pieces."""
+"""Static checks on the metric queries: comments in SOQL, semicolons, unbalanced parens,
+aliased aggregates, unquoted placeholders, bad HubSpot operators, missing pieces. The SOQL
+also ran against a Developer Edition org (see playbook/metrics/README.md)."""
 
 import json
 import re
@@ -49,6 +49,12 @@ def test_soql_shape(path):
     if re.search(r"\b(MIN|MAX|COUNT)\(", q) and re.search(r"SELECT\s+\w+\s*,", q):
         assert "GROUP BY" in q
     assert SOQL_DATE_LITERAL.search(q), "every query is bounded by a date window"
+    # sf data query --result-format csv prints an empty column for an aliased aggregate
+    assert not re.search(r"\b(MIN|MAX|COUNT|COUNT_DISTINCT|SUM|AVG)\([^)]*\)\s+\w", q.split("\nFROM")[0]), (
+        "don't alias aggregates"
+    )
+    # placeholders only as quoted values, so every file parses as written
+    assert q.count("REPLACE_WITH_") == q.count("'REPLACE_WITH_")
 
 
 @pytest.mark.parametrize("path", HUBSPOT, ids=lambda p: p.name)

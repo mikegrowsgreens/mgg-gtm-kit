@@ -1,4 +1,4 @@
-SELECT Id, CreatedDate, LeadSource, OwnerId, Owner.Name
+SELECT Id, CreatedDate, LeadSource, OwnerId, Owner.Name, IsConverted, ConvertedContactId
 FROM Lead
 WHERE CreatedDate = LAST_N_DAYS:28
 ORDER BY CreatedDate ASC

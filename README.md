@@ -35,15 +35,15 @@ MODULES
 
 ## What's in it, and how far each piece has been tested
 
-Everything here is **tested on synthetic data** only. Nothing has run inside a real company's stack yet.
+Everything here is **tested on synthetic data** only. The Salesforce metric queries and the Salesforce routing writer have also run against a Salesforce Developer Edition org loaded with that kind of data. Nothing has run inside a real company's stack yet.
 
 | Piece | Status | What that means |
 |---|---|---|
 | [Playbook](playbook/) (6 docs + metric queries) | Written | First 90 days, week-1 audit, build/buy/configure, pilot scorecard, talking to RevOps and IT, legal and security |
-| [Metric queries](playbook/metrics/) | Syntax-checked | SOQL and HubSpot search bodies checked by tests. Not yet run against a live org |
+| [Metric queries](playbook/metrics/) | SOQL run on a dev org | The SOQL ran against a Developer Edition org with synthetic leads, tasks, meetings and conversions on 2026-12-21, and the counts and speed-to-lead numbers matched the known answers after fixes. HubSpot bodies are syntax-checked only |
 | [`kit check`](kit/check.py) | Built, tested | Validates a profile, lists TODOs, warns on answers that contradict each other, recommends native vs build. Python, pytest |
 | [`kit metrics`](kit/metrics.py) | Built, tested | Median minutes to first human touch and % under 5 minutes from an export |
-| [Speed-to-lead routing](modules/speed-to-lead-routing/SPEC.md) | Spec + reference | Reference: [lead-routing-crm-sync](https://github.com/mikegrowsgreens/lead-routing-crm-sync/tree/9e73cf88678774f0b4e0f726a0bd9486a609e506), tested against mocked HubSpot and Salesforce responses |
+| [Speed-to-lead routing](modules/speed-to-lead-routing/SPEC.md) | Spec + reference | Reference: [lead-routing-crm-sync](https://github.com/mikegrowsgreens/lead-routing-crm-sync/tree/a8562496a9c84c5eab53a810b0d238f73a4ebb32), tested against mocked HubSpot and Salesforce responses. The Salesforce writer also ran against a Developer Edition org on 2026-12-21; its client credentials login didn't, because no Connected App was made |
 | [Enrich and score](modules/enrich-and-score/SPEC.md) | Spec + reference + Clay recipe | Reference: [gtm-enrichment-demo](https://github.com/mikegrowsgreens/gtm-enrichment-demo/tree/5a5a6e8340094688739bbb22e26581113c8b769b). The [Clay recipe](modules/enrich-and-score/clay-recipe.md) is a written spec, not built in Clay yet |
 | [Pre-call brief](modules/pre-call-brief/SPEC.md) | Spec + small n8n reference | Read-only, posts to one internal Slack channel, never contacts a prospect. Constant-time signature check with a replay window, dedupe on meeting, no-match note, Slack escaping. Passed n8n's validator and safety tests; its Code nodes run in the tests. Never deployed |
 | [Guard](scripts/guard.py) | Built, tested | Blocks secrets, real IDs, personal contact details (including bare and international phone numbers and spelled-out emails), employer names (including accented and lookalike spellings), files it can't read, and filled company profiles |
@@ -69,7 +69,7 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 gitleaks dir . --redact
 ```
 
-CI runs all four on every push. The test suite has 99 tests; the pre-call brief ones run its Code nodes under Node.js and skip if `node` isn't installed.
+CI runs all four on every push. The test suite has 103 tests; the pre-call brief ones run its Code nodes under Node.js and skip if `node` isn't installed.
 
 ## Who made it
 

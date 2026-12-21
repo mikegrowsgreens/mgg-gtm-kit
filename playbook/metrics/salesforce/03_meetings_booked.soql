@@ -1,4 +1,4 @@
-SELECT COUNT_DISTINCT(WhoId) leadsWithMeeting
+SELECT COUNT_DISTINCT(WhoId)
 FROM Event
 WHERE Who.Type = 'Lead'
   AND CreatedDate = LAST_N_DAYS:28

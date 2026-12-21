@@ -45,6 +45,13 @@ def test_offsets_and_naive_times():
     assert r.median_minutes == 3
 
 
+def test_salesforce_export_timestamps():
+    # sf data query --result-format csv writes +0000, not +00:00
+    row = {"lead_id": "a", "created_at": "2026-11-25T18:10:00.000+0000"}
+    r = speed_to_lead([{**row, "first_touch_at": "2026-11-25T18:13:00.000+0000"}])
+    assert r.bad_rows == 0 and r.median_minutes == 3.0
+
+
 def test_sample_file_runs_via_cli(capsys):
     assert main(["metrics", "speed-to-lead", str(SAMPLE)]) == 0
     out = capsys.readouterr().out

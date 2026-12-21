@@ -1,6 +1,6 @@
 # Speed-to-lead routing: reference build setup
 
-Reference: [mikegrowsgreens/lead-routing-crm-sync @ `9e73cf8`](https://github.com/mikegrowsgreens/lead-routing-crm-sync/tree/9e73cf88678774f0b4e0f726a0bd9486a609e506) (MIT).
+Reference: [mikegrowsgreens/lead-routing-crm-sync @ `a856249`](https://github.com/mikegrowsgreens/lead-routing-crm-sync/tree/a8562496a9c84c5eab53a810b0d238f73a4ebb32) (MIT).
 
 Pinned to a commit so this page and the code it describes don't drift. Check out that commit, or read the repo's own README at that commit, which is the source of truth for details.
 
@@ -11,7 +11,7 @@ You need Docker.
 ```bash
 git clone https://github.com/mikegrowsgreens/lead-routing-crm-sync
 cd lead-routing-crm-sync
-git checkout 9e73cf88678774f0b4e0f726a0bd9486a609e506
+git checkout a8562496a9c84c5eab53a810b0d238f73a4ebb32
 docker compose run --rm app
 ```
 
@@ -48,4 +48,4 @@ Create four contact properties: `lead_owner`, `lead_queue`, `lead_score`, `lead_
 - The n8n version is HubSpot only.
 - Scoring weights are made up, like the data.
 
-Status: tested on synthetic data and mocked CRM responses. Not yet run against a live org.
+Status: tested on synthetic data and mocked CRM responses. The Salesforce writer also ran against a Developer Edition org on 2026-12-21 (creates, Contact match, rule refusals, idempotent re-run; see the reference README). Its client credentials login and the HubSpot writer have not run against a live account.
