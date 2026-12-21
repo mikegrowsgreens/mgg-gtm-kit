@@ -1,3 +1,5 @@
+# The GTM Engineering Toolkit
+
 <img src="assets/hero.svg" alt="The same new lead, two ways: today it drops into a shared queue nobody owns and goes cold without anyone measuring the wait; with the kit a routing rule gives it to a rep, it's enriched, scored and alerted, and the first touch lands inside the 5-minute mark, measured." width="100%">
 
 **I find out how long your new leads wait for a person, then fix the cheapest cause first, on the tools you already own.**
