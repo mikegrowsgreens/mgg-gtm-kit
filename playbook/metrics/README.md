@@ -51,7 +51,7 @@ Most orgs have several users that log calls and emails without a person behind t
 
 List each one's profile in the `NOT IN (...)` of `02` and `02b`. If an automation user shares a profile with real reps, exclude users instead: replace the profile line with `AND CreatedById NOT IN ('005...', '005...')`. Both forms ran on the dev org and returned the same rows as a single-profile filter.
 
-The filter can't help when a tool logs tasks as the rep's own user (some sequencers do). Then find a field the tool sets on its tasks, such as a type or a subject prefix, and exclude on that. Check one known automated task before trusting the number.
+To find these users in your org, run the GROUP BY query in [stack notes](../stack-notes.md), which also covers sequencers, call recorders and iPaaS. The filter can't help when a tool logs tasks as the rep's own user. Then find a field the tool sets on its tasks, such as a type or a subject prefix, and exclude on that. Check one known automated task before trusting the number.
 
 Report-builder alternative: a "Leads with Activities" report filtered to Call and Email tasks not created by the integration user, grouped by lead, with the minimum activity created date. Check that converted leads show up in it. Export, then step 3.
 
