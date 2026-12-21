@@ -32,6 +32,7 @@ Only after the module is approved (see [talking to RevOps and IT](../../playbook
    - `Slack Bot (chat:write only)`: a Slack app with `chat:write`, invited to one channel.
 3. **Environment variables** on the n8n host:
    - `BRIEF_SIGNING_SECRET`: shared with the sender, used for the HMAC. At least 32 characters; the workflow rejects every request if it is shorter or unset.
+   - `BRIEF_SIGNING_SECRET_PREVIOUS` (optional, only while rotating): the old secret, still accepted while it's set. Also at least 32 characters, or every request is refused. To rotate: set the new value as `BRIEF_SIGNING_SECRET` and the old one here, restart n8n, switch the sender to the new secret, then clear this one and restart again.
    - `CRM_READ_BASE_URL`: base URL of a read endpoint that returns account context by email. Usually a small internal API or the automation platform's own lookup. Adjust the URL path to match.
    - `BRIEF_SLACK_CHANNEL_ID`: the internal channel.
    - n8n must allow `$env` in expressions and Code nodes for these (check `N8N_BLOCK_ENV_ACCESS_IN_NODE` on your version).

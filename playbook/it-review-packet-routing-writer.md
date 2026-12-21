@@ -37,7 +37,7 @@ The field lists are hard-coded (`LEAD_FIELDS`, `CONTACT_FIELDS`). Nothing else i
 - **Only changes are sent.** Postgres keeps a hash of each lead's last confirmed payload (`crm_sync`); unchanged leads are skipped.
 - **One run at a time:** a Postgres advisory lock held through the Salesforce write.
 - **Per-record refusals:** `allOrNone: false`, so a validation or duplicate rule refuses one record, not the batch of 200. Each refusal reason (for example `DUPLICATES_DETECTED`) goes to `audit_log` and the row retries next run. Two Contacts with the same email: the row fails and a person decides.
-- **Assignment rules:** every request sends `Sforce-Auto-Assign: FALSE`. Not observed doing anything on the dev org, whose rule didn't re-route API upserts either way.
+- **Assignment rules:** every request sends `Sforce-Auto-Assign: FALSE`. Not observed doing anything on the dev org: its active Lead rule didn't fire through any API path tried, with or without the header ([what was checked](metrics/salesforce/DEV-ORG-RUN.md#assignment-rules-on-this-org)).
 - **Existing Leads without `Lead_Key__c`** aren't matched. Backfill the key with the lowercased email before the first real run, or a second Lead is possible.
 
 ## Kill switch
@@ -56,7 +56,37 @@ Values already written stay in Salesforce. Switching it off writes nothing back.
 - **Find them.** A Leads report and a Contacts report filtered on `Lead_Why__c` not blank (every write sets it). Leads it created also have `Lead_Key__c` set and were created by the integration user.
 - **Revert the routing fields.** Export those records' Ids with Data Loader, blank the four routing fields, update. Record owners don't need reverting, because `OwnerId` was never written.
 - **Leads it created** are real records reps may have worked. Delete them only with RevOps sign-off, after checking for activity.
-- **Before the first real run**, export the four routing fields on Contact. The writer overwrites them, and `audit_log` keeps what was written, not what was there before.
+- **Values it overwrote** on records that existed before it ran come back from the backup below. `audit_log` keeps what was written, not what was there before, so without the backup they're gone.
+
+## Before the first real run: back up what it can overwrite
+
+The writer can change two kinds of record that already exist: Contacts with a matching email (four routing fields) and Leads whose `Lead_Key__c` matches (the four routing fields plus `Email`, `FirstName`, `LastName`, `Company`). Export both the day of the first run, and again before any re-run after a long pause. Both queries ran on the dev org.
+
+```sql
+SELECT Id, Email, Lead_Owner__c, Lead_Queue__c, Lead_Score__c, Lead_Why__c
+FROM Contact
+WHERE Email != null
+```
+
+```sql
+SELECT Id, Lead_Key__c, Email, FirstName, LastName, Company,
+       Lead_Owner__c, Lead_Queue__c, Lead_Score__c, Lead_Why__c
+FROM Lead
+WHERE Lead_Key__c != null AND IsConverted = false
+```
+
+**Export, with Data Loader:** Export, log in as an admin (not the integration user), pick Contact, paste the first query, save as `contact-backup-YYYY-MM-DD.csv`. Repeat for Lead with the second query. Or `sf data query --file <file> --result-format csv > contact-backup.csv`. Keep both files where only Salesforce admins can read them: they hold names and emails. Delete them when the pilot ends.
+
+**Restore, with Data Loader:**
+
+1. Find what the writer touched: the `Lead_Why__c` not blank reports above. Export their Ids.
+2. Cut the backup down to those Ids. Records the writer never touched don't need restoring, and overwriting them would undo reps' own edits.
+3. For each remaining record, compare its current values with the backup. A rep may have changed a field since. Keep those rows out, or decide with RevOps.
+4. Data Loader, Settings, turn on **Insert null values**. Without it, a blank cell in the backup is skipped and the writer's value stays.
+5. Update, pick the object, choose the cut-down backup, map `Id` and the fields to restore. Don't map `Lead_Key__c` unless it was blank before the run.
+6. Check the success and error files Data Loader writes. Run the `Lead_Why__c` report again: restored records should show their old value or blank.
+
+Leads the writer created aren't in the backup. They're covered above.
 
 ## My access
 

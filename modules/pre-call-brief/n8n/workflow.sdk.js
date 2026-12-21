@@ -5,6 +5,7 @@ import { workflow, node, trigger, ifElse, newCredential, expr } from '@n8n/workf
 
 const VERIFY_JS = `// Verify the sender's HMAC-SHA256 over \`\${timestamp}.\${rawBody}\`.
 // Constant-time compare, 5-minute window both ways, secret of at least 32 characters.
+// timingSafeEqual throws on unequal lengths, so lengths are compared first.
 // Needs the webhook's Raw Body option on, and NODE_FUNCTION_ALLOW_BUILTIN to include crypto.
 const crypto = require('crypto');
 const WINDOW_SECONDS = 300;
@@ -12,6 +13,9 @@ const reject = (reason) => [{ json: { valid: false, reason } }];
 
 const secret = String($env.BRIEF_SIGNING_SECRET || '');
 if (secret.length < 32) return reject('signing secret unset or under 32 characters');
+// Rotation overlap: while BRIEF_SIGNING_SECRET_PREVIOUS is set, the old secret is accepted too.
+const previous = String($env.BRIEF_SIGNING_SECRET_PREVIOUS || '');
+if (previous && previous.length < 32) return reject('previous signing secret under 32 characters');
 
 const headers = $input.first().json.headers || {};
 const ts = String(headers['x-brief-timestamp'] || '');
@@ -28,9 +32,12 @@ try {
   return reject('raw body missing; turn on the webhook Raw Body option');
 }
 
-const expected = Buffer.from(crypto.createHmac('sha256', secret).update(\`\${ts}.\${raw}\`).digest('hex'));
 const given = Buffer.from(sig);
-if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+const signedWith = (key) => {
+  const expected = Buffer.from(crypto.createHmac('sha256', key).update(\`\${ts}.\${raw}\`).digest('hex'));
+  return given.length === expected.length && crypto.timingSafeEqual(given, expected);
+};
+if (!signedWith(secret) && !(previous && signedWith(previous))) {
   return reject('bad signature');
 }
 

@@ -48,7 +48,7 @@ JSON Schema: [`schema.json`](schema.json). Summary:
 - **Never drop a lead.** Anything unroutable goes to `review` with a reason.
 - **Dry run by default.** Nothing leaves the machine unless a CRM target is set explicitly.
 - **Don't fight assignment rules.** If the CRM has its own and this build writes the owner, switch the rules off on every write, per request:
-  - **REST API** (the reference writes through sObject Collections): send `Sforce-Auto-Assign: FALSE`. Without the header, REST applies the active assignment rules to every Lead it creates or updates, and they can overwrite the owner you just set. The [reference build](https://github.com/mikegrowsgreens/lead-routing-crm-sync) sends it.
+  - **REST API** (the reference writes through sObject Collections): send `Sforce-Auto-Assign: FALSE`. Without the header, REST applies the active assignment rules to every Lead it creates or updates, and they can overwrite the owner you just set. The [reference build](https://github.com/mikegrowsgreens/lead-routing-crm-sync) sends it. On the kit's dev org the active rule didn't fire through any API path, with or without the header, so that test doesn't show the header's effect ([DEV-ORG-RUN](../../playbook/metrics/salesforce/DEV-ORG-RUN.md#assignment-rules-on-this-org)).
   - **SOAP API:** rules run only if the call carries an `AssignmentRuleHeader`, so leave it off.
   - **Apex:** `Database.DMLOptions.assignmentRuleHeader` (`useDefaultRule` or `assignmentRuleID`) controls which rule runs. Don't set it when the code picks the owner.
   - **Bulk API 2.0:** the job's optional `assignmentRuleId` names a rule to run. Leave it out.

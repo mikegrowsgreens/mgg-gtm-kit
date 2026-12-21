@@ -27,7 +27,7 @@ Before an external first meeting, it posts a short account brief to one internal
 | CRM read token | Read scopes on the lookup endpoint only. A service account, never a person's login | n8n credential store |
 | Slack bot | `chat:write`, invited to one channel | n8n credential store |
 
-**Rotation.** Both webhook secrets rotate every 90 days and when anyone with access leaves: set the new value on the sender and on n8n in the same change window. Requests signed with the old secret get a 401 after the switch, so there is no overlap period. The CRM token and Slack bot token rotate on the company's normal schedule.
+**Rotation.** Both webhook secrets rotate every 90 days and when anyone with access leaves. The signing secret has an overlap: set the new one as `BRIEF_SIGNING_SECRET` and the old one as `BRIEF_SIGNING_SECRET_PREVIOUS`, restart n8n, switch the sender, then clear the old one and restart again. Requests signed with either secret pass in between, and a test covers each step ([SETUP](../modules/pre-call-brief/SETUP.md)). **The header secret has no overlap.** n8n's Header Auth credential holds one value, so from the moment it changes until the sender has the new value, every request gets a 401 and those meetings get no brief, unless the sender retries. Change it on both sides in the same short window, at a quiet hour. The CRM token and Slack bot token rotate on the company's normal schedule.
 
 ## AI decision points (all off until the [AI checklist](legal-and-security.md#2-ai-vendor-checklist) passes)
 

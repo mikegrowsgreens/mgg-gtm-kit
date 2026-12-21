@@ -183,7 +183,7 @@ def test_workflow_ships_inactive():
 def test_verify_code_is_constant_time_and_replay_bounded():
     code = by_name()[VERIFY]["parameters"]["jsCode"]
     assert "timingSafeEqual" in code
-    assert ".length !==" in code  # timingSafeEqual throws on unequal lengths
+    assert "given.length === expected.length &&" in code  # timingSafeEqual throws on unequal lengths
     assert "`${ts}.${raw}`" in code
     assert "WINDOW_SECONDS = 300" in code
     assert "BRIEF_SIGNING_SECRET" in code and "< 32" in code
@@ -270,6 +270,27 @@ def test_bad_requests_are_rejected(case):
         raw = None
     (out,) = run_code(VERIFY, req, raw, env=env)
     assert out["valid"] is False, case
+
+
+OLD = "o" * 40
+
+
+@needs_node
+@pytest.mark.parametrize(
+    "signed_with,previous,ok",
+    [
+        (OLD, OLD, True),  # mid-rotation: sender still on the old secret
+        (SECRET, OLD, True),  # sender already switched
+        (OLD, "", False),  # rotation finished: old secret refused
+        ("x" * 40, OLD, False),  # a third secret is never accepted
+        (SECRET, "short", False),  # a short previous secret refuses everything, so it gets noticed
+    ],
+    ids=["old-during-overlap", "new-during-overlap", "old-after-overlap", "other-secret", "short-previous"],
+)
+def test_rotation_overlap_with_previous_secret(signed_with, previous, ok):
+    env = {"BRIEF_SIGNING_SECRET": SECRET, "BRIEF_SIGNING_SECRET_PREVIOUS": previous}
+    (out,) = run_code(VERIFY, *signed(BODY, secret=signed_with), env=env)
+    assert out["valid"] is ok
 
 
 @needs_node
