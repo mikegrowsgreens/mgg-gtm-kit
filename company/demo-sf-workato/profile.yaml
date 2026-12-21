@@ -1,0 +1,43 @@
+# Synthetic demo profile. This company does not exist. Used in the demo video to show
+# `kit check` on a Salesforce + Workato stack. Role titles only.
+
+company:
+  name: Demo SF Co
+  headcount: 800
+  motion: inbound
+
+stack:
+  crm: salesforce
+  automation: [workato]
+  routing_tool: none
+  enrichment_tool: zoominfo
+  conversation_intel: gong
+  crm_ai: none
+  chat: slack
+
+icp:
+  segments: [mid-market, enterprise]
+  regions: [na]
+  target_titles: [vp sales, revops lead]
+
+owners:
+  revops: RevOps Manager
+  sales_leader: VP Sales
+  it_security: Security Lead
+  data_owner: Sales Ops Analyst
+
+approvers:
+  automation_changes: RevOps Manager
+  ai_vendor: Security Lead
+
+ai:
+  approved_vendor: none
+  dpa_signed: false
+  no_training: false
+  field_allowlist: [account_name, segment, employee_count, owner_name]
+  retention_days: 30
+
+pilot:
+  module: speed-to-lead-routing
+  baseline_weeks: 3
+  holdout_agreed: false

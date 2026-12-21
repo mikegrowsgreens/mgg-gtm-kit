@@ -9,7 +9,7 @@
   NFKD + casefold + lookalike folding, so accents, fullwidth, Cyrillic lookalikes and zero-width
   characters don't slip past
 - files it cannot read (over 2 MB, binary, non-UTF-8) outside BINARY_OK_DIRS are reported "unscanned"
-- any company/ folder other than _template and demo (filled profiles live in a private repo)
+- any company/ file other than _template and the synthetic demo profiles (filled profiles are private)
 
 Usage: python scripts/guard.py [root]   exit 0 clean, 1 findings
 """
@@ -24,7 +24,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache", ".ruff_cache"}
-ALLOWED_COMPANY_FILES = {"company/_template/profile.yaml", "company/demo/profile.yaml"}
+ALLOWED_COMPANY_FILES = {
+    "company/_template/profile.yaml",
+    "company/demo/profile.yaml",
+    "company/demo-sf-workato/profile.yaml",  # synthetic, used in the demo video
+    "company/demo-hubspot-n8n/profile.yaml",  # synthetic, used in the demo video
+}
 BINARY_OK_DIRS = {"assets"}  # images I made; everything else must be text the guard can read
 MAX_BYTES = 2_000_000
 

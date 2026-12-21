@@ -1,0 +1,43 @@
+# Synthetic demo profile. This company does not exist. Used in the demo video to show
+# `kit check` on a HubSpot + n8n stack. Role titles only.
+
+company:
+  name: Demo HubSpot Co
+  headcount: 150
+  motion: plg
+
+stack:
+  crm: hubspot
+  automation: [n8n]
+  routing_tool: crm_native
+  enrichment_tool: clay
+  conversation_intel: none
+  crm_ai: none
+  chat: slack
+
+icp:
+  segments: [smb, mid-market]
+  regions: [na, emea]
+  target_titles: [head of growth, founder]
+
+owners:
+  revops: Head of RevOps
+  sales_leader: Head of Sales
+  it_security: IT Lead
+  data_owner: RevOps Analyst
+
+approvers:
+  automation_changes: Head of RevOps
+  ai_vendor: IT Lead
+
+ai:
+  approved_vendor: none
+  dpa_signed: false
+  no_training: false
+  field_allowlist: [account_name, segment, employee_count, owner_name]
+  retention_days: 30
+
+pilot:
+  module: pre-call-brief
+  baseline_weeks: 3
+  holdout_agreed: false
