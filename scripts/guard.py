@@ -27,7 +27,7 @@ SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_ca
 ALLOWED_COMPANY_FILES = {
     "company/_template/profile.yaml",
     "company/demo/profile.yaml",
-    "company/demo-sf-workato/profile.yaml",  # synthetic, used in the demo video
+    "company/demo-sf-n8n/profile.yaml",  # synthetic, used in the demo video
     "company/demo-hubspot-n8n/profile.yaml",  # synthetic, used in the demo video
 }
 BINARY_OK_DIRS = {"assets"}  # images I made; everything else must be text the guard can read

@@ -1,5 +1,5 @@
 # Synthetic demo profile. This company does not exist. Used in the demo video to show
-# `kit check` on a Salesforce + Workato stack. Role titles only.
+# `kit check` on a Salesforce + n8n stack. Role titles only.
 
 company:
   name: Demo SF Co
@@ -8,9 +8,9 @@ company:
 
 stack:
   crm: salesforce
-  automation: [workato]
+  automation: [n8n]
   routing_tool: none
-  enrichment_tool: zoominfo
+  enrichment_tool: none
   conversation_intel: gong
   crm_ai: none
   chat: slack
