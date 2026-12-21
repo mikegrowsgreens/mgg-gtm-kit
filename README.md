@@ -58,7 +58,7 @@ Sequence emails sent by an integration user get logged like a rep's email, so a 
 - **Speed to lead.** 36 synthetic leads, 30 with a call or email logged by a person. Median 9.5 minutes, 40.0% under 5. A separate recount from a plain export of every Task matched both numbers. A touch is a logged attempt, not a conversation.
 - **Reproduce it.** The exports are in the repo with fake IDs. `kit metrics join` and `kit metrics speed-to-lead` give 9.5 and 4.0 from them in about a minute: [steps](playbook/metrics/salesforce/DEV-ORG-RUN.md#reproduce-it-in-60-seconds). A test checks both on every push.
 - **Routing.** The [routing reference](https://github.com/mikegrowsgreens/lead-routing-crm-sync) created 103 Leads in the same kind of org. Sending the same 110 rows again created none.
-- **Code.** 131 tests. CI runs pytest, ruff, the guard and gitleaks on every push.
+- **Code.** 179 tests. CI runs pytest, ruff, the guard and gitleaks on every push.
 
 ## What's in it, and how far each piece has been tested
 
@@ -108,7 +108,7 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 gitleaks dir . --redact
 ```
 
-CI runs all four on every push. The test suite has 131 tests; the pre-call brief ones run its Code nodes under Node.js and skip if `node` isn't installed.
+CI runs all four on every push. The test suite has 179 tests; the pre-call brief ones run its Code nodes under Node.js and skip if `node` isn't installed.
 
 ## Who made it
 
