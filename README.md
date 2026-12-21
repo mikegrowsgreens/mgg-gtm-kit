@@ -33,6 +33,7 @@ How to run it:
    kit check path/to/profile.yaml
    ```
    It lists every unanswered question, then says per module whether to configure a tool the company already owns or build on its automation platform.
+   `kit export-decisions -o decisions.json` writes what `kit check` decides for every allowed stack as JSON, with each module's status, SPEC and metric query paths; a test checks it against `kit check` for all of them.
 3. Baseline for weeks 2 to 4 with the [metric queries](playbook/metrics/) and `kit metrics speed-to-lead export.csv`.
 4. Pick one module, clear [legal and security](playbook/legal-and-security.md), roll out to one team, score it weekly.
 

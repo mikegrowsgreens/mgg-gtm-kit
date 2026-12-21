@@ -4,6 +4,8 @@ kit check <profile.yaml>                exit 0 clean, 1 TODOs left, 2 invalid
 kit metrics speed-to-lead <export.csv>  baseline numbers for the pilot scorecard
 kit metrics join <01.csv> <02.csv> [<02b.csv>] [-o joined.csv]
                                         Salesforce exports -> the speed-to-lead CSV
+kit export-decisions [-o decisions.json]
+                                        what kit check decides for every stack, as JSON
 """
 
 from __future__ import annotations
@@ -114,6 +116,19 @@ def _join(leads: str, touches: str, converted: str | None, out: str | None) -> i
     return 0
 
 
+def _export_decisions(out: str | None) -> int:
+    from kit.decisions import build, dumps
+
+    text = dumps(build())
+    if out:
+        with open(out, "w", encoding="utf-8") as f:
+            f.write(text)
+        print(f"wrote {out}", file=sys.stderr)
+    else:
+        sys.stdout.write(text)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="kit")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -128,7 +143,11 @@ def main(argv: list[str] | None = None) -> int:
     j.add_argument("touches", help="export of 02_first_human_touch.soql")
     j.add_argument("converted", nargs="?", help="export of 02b_first_human_touch_converted.soql")
     j.add_argument("-o", "--out", help="write here instead of stdout")
+    e = sub.add_parser("export-decisions", help="write what kit check decides for every stack as JSON")
+    e.add_argument("-o", "--out", help="write here instead of stdout")
     args = parser.parse_args(argv)
+    if args.cmd == "export-decisions":
+        return _export_decisions(args.out)
     if args.cmd == "check":
         return _check(args.profile)
     if args.kind == "join":
