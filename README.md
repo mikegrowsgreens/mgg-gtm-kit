@@ -11,9 +11,7 @@ This kit is the method I bring to a new company as a GTM engineer, written down 
 | **Engineer** | Is the code real and tested? | [Module specs](modules/) and their JSON Schemas, the [dev org run](playbook/metrics/salesforce/DEV-ORG-RUN.md), [tests](tests/), the [routing reference](https://github.com/mikegrowsgreens/lead-routing-crm-sync) |
 | **IT / Security** | Where does data go, what about AI, where's the off switch? | [Legal and security](playbook/legal-and-security.md), its [AI vendor checklist](playbook/legal-and-security.md#2-ai-vendor-checklist), and the [kill switch](playbook/legal-and-security.md#3-data-flow-and-kill-switch) every pilot write-up names |
 
-<!-- Demo GIF: made by the demo session. Uncomment once assets/demo.gif is on main.
 <img src="assets/demo.gif" alt="Demo on a Salesforce dev org with test data: kit check on a profile, test leads routed into Salesforce with no duplicates on a re-run, then kit metrics showing 9.5 minutes, and 4.0 when the integration-user filter is left out." width="100%">
--->
 
 ## The 90 days
 
