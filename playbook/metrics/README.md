@@ -34,7 +34,7 @@ Report-builder alternative: a "Leads with Activities" report filtered to Call an
 
 ### What the live run did and didn't cover
 
-Loaded into an empty Developer Edition org: 40 leads with created dates spread over 34 days (set with the "Set Audit Fields upon Record Creation" permission), call and email tasks at known minutes after each lead, sequence emails created by a separate integration-profile user, plain to-dos that shouldn't count, meetings in the past and future, five conversions with an opportunity and one without. With the integration profile filled in, `kit metrics` on the joined export gave the same leads, touched count, median and % under 5 minutes as the known answer.
+Loaded into an empty Developer Edition org: 40 leads with created dates spread over 34 days (set with the "Set Audit Fields upon Record Creation" permission), call and email tasks at known minutes after each lead, sequence emails created by a separate integration-profile user, plain to-dos that shouldn't count, meetings in the past and future, five conversions with an opportunity and one without. With the integration profile filled in, `kit metrics` on the joined export gave the same leads, touched count, median and % under 5 minutes as the known answer. The output, an independent cross-check and what happens without the integration-profile filter are in [salesforce/DEV-ORG-RUN.md](salesforce/DEV-ORG-RUN.md).
 
 Not covered: an org with more than 2,000 touched leads in a window, leads merged into a Contact that already existed (its older tasks would come first and `kit metrics` counts the row as bad), all-day events, Einstein Activity Capture or a meeting tool that logs activities somewhere else, and timezones other than the running user's.
 
