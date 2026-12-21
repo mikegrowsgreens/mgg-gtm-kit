@@ -1,25 +1,42 @@
-<img src="assets/header.png" alt="mikegrowsgreens GTM kit: a week-1 audit, one measured pilot, and specs any automation tool can run" width="100%">
+<img src="assets/hero.svg" alt="The same new lead, two ways: today it drops into a shared queue nobody owns and goes cold without anyone measuring the wait; with the kit a routing rule gives it to a rep, it's enriched, scored and alerted, and the first touch lands inside the 5-minute mark, measured." width="100%">
 
-# mikegrowsgreens GTM kit
+**I find out how long your new leads wait for a person, then fix the cheapest cause first, on the tools you already own.**
 
-The method I bring to a new company as a GTM engineer, written down so I can run it in week 1 on whatever stack the company already has.
+This kit is the method I bring to a new company as a GTM engineer, written down so I can run it in week 1 on whatever stack is already there. It's mostly a method and tool-agnostic specs, with working code as reference builds where I have it. Free and MIT licensed.
 
-At a company with a thousand people, nobody needs a new engineer's favourite templates. They need someone who learns how pipeline is made there, measures before changing anything, configures what they already pay for, and builds only the gap. So this kit is mostly a method and tool-agnostic specs. Working code is included where I already have it, as reference builds.
+| You're the | Your 30-second question | Start here |
+|---|---|---|
+| **Sales leader** | What are slow leads costing us, and what changes? | [Cost calculator](https://mikegrowsgreens.com/work/mgg-gtm-kit#cost) with your own numbers, then the [sample pilot scorecard](assets/samples/pilot-scorecard-example-co.pdf) |
+| **RevOps** | Will this fit our stack, and who owns what? | [The 90 days](#the-90-days), the [sample week-1 audit](assets/samples/week-1-audit-example-co.pdf), [build, buy or configure](playbook/build-buy-configure.md) |
+| **Engineer** | Is the code real and tested? | [Module specs](modules/) and their JSON Schemas, the [dev org run](playbook/metrics/salesforce/DEV-ORG-RUN.md), [tests](tests/), the [routing reference](https://github.com/mikegrowsgreens/lead-routing-crm-sync) |
+| **IT / Security** | Where does data go, what about AI, where's the off switch? | [Legal and security](playbook/legal-and-security.md), its [AI vendor checklist](playbook/legal-and-security.md#2-ai-vendor-checklist), and the [kill switch](playbook/legal-and-security.md#3-data-flow-and-kill-switch) every pilot write-up names |
 
-Free and MIT licensed. Paid MGG products are separate and not part of this kit.
+<!-- Demo GIF: made by the demo session. Uncomment once assets/demo.gif is on main.
+<img src="assets/demo.gif" alt="Demo on a Salesforce dev org with test data: kit check on a profile, test leads routed into Salesforce with no duplicates on a re-run, then kit metrics showing 9.5 minutes, and 4.0 when the integration-user filter is left out." width="100%">
+-->
 
-## How to use it at a new company
+## The 90 days
 
-1. **Week 1.** Run the [week-1 systems audit](playbook/week-1-systems-audit.md). Copy [`company/_template/profile.yaml`](company/_template/profile.yaml) into a **private** repo the company owns and answer it.
-2. **Check the profile.**
+Measure first, configure before building, run one pilot, and kill it at day 30 if the number doesn't move.
+
+| When | What you get | Kit pieces |
+|---|---|---|
+| **Week 1** | A map of your systems | [Week-1 audit](playbook/week-1-systems-audit.md) ([sample](samples/week-1-audit-example-co.md)), `kit check` to-do list |
+| **Weeks 2 to 4** | One baseline number | [Metric queries](playbook/metrics/), `kit metrics`. Nothing changes yet |
+| **Days 31 to 60** | One pilot, with a kill date | [Pilot scorecard](playbook/pilot-scorecard.md) ([sample](samples/pilot-scorecard-example-co.md)), a write-up for [RevOps and IT](playbook/talking-to-revops-it.md) |
+| **Days 61 to 90** | One working system, or a written kill | A runbook and an owner who isn't me. Keep, expand or stop. See [first 90 days](playbook/first-90-days.md) |
+
+How to run it:
+
+1. Copy [`company/_template/profile.yaml`](company/_template/profile.yaml) into a **private** repo the company owns and answer it during the [week-1 audit](playbook/week-1-systems-audit.md).
+2. Check the profile:
    ```bash
    pip install -e .
    kit check path/to/profile.yaml
    ```
    It lists every unanswered question, then says per module whether to configure a tool the company already owns or build on its automation platform.
-3. **Baseline, weeks 2 to 4.** Use the [metric queries](playbook/metrics/) and `kit metrics speed-to-lead export.csv`. Change nothing yet.
-4. **One pilot, days 31 to 60.** Pick one module, write it up for [RevOps and IT](playbook/talking-to-revops-it.md), clear [legal and security](playbook/legal-and-security.md), roll out to one team, and score it on the [pilot scorecard](playbook/pilot-scorecard.md). Kill it at day 30 if the number hasn't moved.
-5. **Days 61 to 90.** One system working, with an owner who isn't me and a runbook. See [first 90 days](playbook/first-90-days.md).
+3. Baseline for weeks 2 to 4 with the [metric queries](playbook/metrics/) and `kit metrics speed-to-lead export.csv`.
+4. Pick one module, clear [legal and security](playbook/legal-and-security.md), roll out to one team, score it weekly.
 
 Here is `kit check` on the synthetic demo profile (Salesforce, Workato, Gong):
 
@@ -32,6 +49,16 @@ MODULES
   pre-call-brief         native   Use Gong meeting prep.
                                   AI summary: off until the legal-and-security AI checklist passes. ...
 ```
+
+## Proof it runs
+
+On test data with planted answers, the queries returned 9.5 min. Leave out the integration-user filter and the same leads read 4.0.
+
+Sequence emails sent by an integration user get logged like a rep's email, so a first-touch report counts them as a person answering. The team then looks more than twice as fast as it is, and nothing warns you. The [dev org run](playbook/metrics/salesforce/DEV-ORG-RUN.md) shows both numbers. It's a correctness check on a Salesforce Developer Edition org, not anyone's real speed.
+
+- **Speed to lead.** 36 synthetic leads, 30 touched by a person. Median 9.5 minutes, 40.0% under 5. A separate recount from a plain export of every Task matched both numbers.
+- **Routing.** The [routing reference](https://github.com/mikegrowsgreens/lead-routing-crm-sync) created 103 Leads in the same kind of org. Sending the same 110 rows again created none.
+- **Code.** 103 tests. CI runs pytest, ruff, the guard and gitleaks on every push.
 
 ## What's in it, and how far each piece has been tested
 
@@ -47,9 +74,21 @@ Everything here is **tested on synthetic data** only. The Salesforce metric quer
 | [Enrich and score](modules/enrich-and-score/SPEC.md) | Spec + reference + Clay recipe | Reference: [gtm-enrichment-demo](https://github.com/mikegrowsgreens/gtm-enrichment-demo/tree/5a5a6e8340094688739bbb22e26581113c8b769b). The [Clay recipe](modules/enrich-and-score/clay-recipe.md) is a written spec, not built in Clay yet |
 | [Pre-call brief](modules/pre-call-brief/SPEC.md) | Spec + small n8n reference | Read-only, posts to one internal Slack channel, never contacts a prospect. Constant-time signature check with a replay window, dedupe on meeting, no-match note, Slack escaping. Passed n8n's validator and safety tests; its Code nodes run in the tests. Never deployed |
 | [Guard](scripts/guard.py) | Built, tested | Blocks secrets, real IDs, personal contact details (including bare and international phone numbers and spelled-out emails), employer names (including accented and lookalike spellings), files it can't read, and filled company profiles |
+| [Samples](samples/) | Synthetic | A week-1 audit and a filled pilot scorecard for a made-up company. The scorecard's pilot column is invented to show the format |
 | [Backlog](backlog.md) | Not built | Follow-up drafts, account signals brief, alerts, `kit render` |
 
 Every module spec has the same shape: problem, native-first options, trigger, inputs and outputs as [JSON Schema](modules/speed-to-lead-routing/schema.json), steps, failure handling, and how it's measured. A Workato, Tray, Zapier, Salesforce Flow, Clay or n8n builder should be able to implement it without the reference code.
+
+## What broke
+
+Running on a real Salesforce org found what the mocks hadn't:
+
+- **Converted leads lost their history.** Salesforce moves a converted lead's tasks and meetings to the new Contact, so the first queries undercounted touches and meetings. I added `02b`, `03b` and `04b` to follow them.
+- **The CSV export dropped numbers.** `sf` exported aliased aggregate columns as blanks. The aliases are gone.
+- **The held-meetings query used a placeholder field.** It's standard fields only now, which makes it an upper bound: Salesforce has no standard no-show field.
+- **The routing reference never logged in the production way.** Its client credentials login didn't run, because no Connected App was made in the org.
+
+Still untested: anything inside a real company's stack, the HubSpot query bodies beyond syntax, the Clay recipe, and a deployed pre-call brief.
 
 ## Rules it follows
 
@@ -73,6 +112,6 @@ CI runs all four on every push. The test suite has 103 tests; the pre-call brief
 
 ## Who made it
 
-I'm Mike Paulus. I carried a quota for six years before moving into GTM engineering, and I build revenue systems at [mikegrowsgreens.com](https://mikegrowsgreens.com). I built this with Claude Code: I design, direct, review and test.
+I'm Mike Paulus. I carried a quota for six years before moving into GTM engineering, so I know what a lead that waits costs the rep who gets it late. Now I build the fix, at [mikegrowsgreens.com](https://mikegrowsgreens.com/work/mgg-gtm-kit). I built this kit with Claude Code: I design, direct, review and test.
 
 MIT license.
