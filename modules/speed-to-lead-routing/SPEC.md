@@ -47,7 +47,13 @@ JSON Schema: [`schema.json`](schema.json). Summary:
 - **Auth failure stops the run** (every batch would fail the same way). Rate limits and gateway errors retry with backoff.
 - **Never drop a lead.** Anything unroutable goes to `review` with a reason.
 - **Dry run by default.** Nothing leaves the machine unless a CRM target is set explicitly.
-- **Don't fight assignment rules.** If the CRM has its own, either turn them off for these records or don't write the owner.
+- **Don't fight assignment rules.** If the CRM has its own and this build writes the owner, switch the rules off on every write, per request:
+  - **REST API** (the reference writes through sObject Collections): send `Sforce-Auto-Assign: FALSE`. Without the header, REST applies the active assignment rules to every Lead it creates or updates, and they can overwrite the owner you just set. The [reference build](https://github.com/mikegrowsgreens/lead-routing-crm-sync) sends it.
+  - **SOAP API:** rules run only if the call carries an `AssignmentRuleHeader`, so leave it off.
+  - **Apex:** `Database.DMLOptions.assignmentRuleHeader` (`useDefaultRule` or `assignmentRuleID`) controls which rule runs. Don't set it when the code picks the owner.
+  - **Bulk API 2.0:** the job's optional `assignmentRuleId` names a rule to run. Leave it out.
+
+  Or don't write the owner and let the rules decide. Picking one is the point: two systems assigning the same lead means nobody can say why a rep got it. (Checked against the Salesforce REST, SOAP, Apex and Bulk API 2.0 references, 2026-12-21.)
 
 ## How it's measured
 
@@ -57,11 +63,23 @@ JSON Schema: [`schema.json`](schema.json). Summary:
 
 | Platform | Shape |
 |---|---|
-| Salesforce Flow | Record-triggered Flow on Lead create; matching via a Get Records on Account by domain; round robin with a custom setting counter |
+| Salesforce Flow | Record-triggered Flow on Lead create; matching via a Get Records on Account by domain; round robin from an Auto Number field (below), never a counter the Flow reads and writes |
 | Workato / Tray | Trigger on new Lead/Contact; lookup tables for territories; CRM upsert action keyed on the unique field |
 | Zapier | Fine for small volume; dedupe and round robin get awkward. Prefer a native option |
 | n8n | The reference repo ships an importable workflow (HubSpot only today) |
 | Code | Reference build below |
+
+## Round robin that holds under load
+
+A counter kept in a custom setting or a record, read and then incremented by a Flow, breaks under bulk and concurrent inserts. Two transactions read the same value before either writes, so two leads go to the same rep and the next rep is skipped. A 200-row data load or two forms submitted in the same second is enough. Nothing errors, so it shows up weeks later as an uneven split.
+
+Safe options, in the order I'd try them:
+
+1. **A routing tool or the CRM's own feature** (LeanData, Chili Piper, Omni-Channel). They own the concurrency problem.
+2. **Auto Number + `MOD`.** Add an Auto Number field to Lead (display format `{0}`) and a formula `MOD(VALUE(Lead_Number__c), <active reps in the pool>)`. Salesforce assigns Auto Number values itself, so no two leads share one however they arrive. The formula picks the slot; a small table maps slot to rep. Gaps from rolled-back inserts make the split slightly uneven, never doubled. Changing the pool size reshuffles who's next, which is fine.
+3. **Apex with a locked counter.** `SELECT ... FROM Routing_Counter__c ... FOR UPDATE` holds the row until the transaction ends, so concurrent inserts wait their turn. Correct, but it's code someone has to own, and lock waits can time out under heavy load.
+
+Whichever you pick, skip inactive reps and send a lead to `review` when the pool is empty, never to a default owner nobody watches.
 
 ## Reference build
 
