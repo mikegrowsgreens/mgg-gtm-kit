@@ -3,5 +3,5 @@ FROM Task
 WHERE Who.Type = 'Lead'
   AND CreatedDate = LAST_N_DAYS:35
   AND TaskSubtype IN ('Call', 'Email')
-  AND CreatedBy.Profile.Name != 'REPLACE_WITH_INTEGRATION_PROFILE'
+  AND CreatedBy.Profile.Name NOT IN ('REPLACE_WITH_INTEGRATION_PROFILE', 'REPLACE_WITH_OTHER_AUTOMATION_PROFILE')
 GROUP BY WhoId

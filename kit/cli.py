@@ -2,17 +2,20 @@
 
 kit check <profile.yaml>                exit 0 clean, 1 TODOs left, 2 invalid
 kit metrics speed-to-lead <export.csv>  baseline numbers for the pilot scorecard
+kit metrics join <01.csv> <02.csv> [<02b.csv>] [-o joined.csv]
+                                        Salesforce exports -> the speed-to-lead CSV
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import sys
 
 import yaml
 
 from kit.check import check, load_profile
-from kit.metrics import speed_to_lead_csv
+from kit.metrics import MetricsError, join, speed_to_lead_csv
 
 
 def _check(path: str) -> int:
@@ -57,21 +60,48 @@ def _check(path: str) -> int:
     return 0
 
 
-def _metrics(kind: str, path: str) -> int:
-    if kind != "speed-to-lead":
-        print(f"unknown metric {kind!r}")
-        return 2
+def _speed_to_lead(path: str) -> int:
     try:
         r = speed_to_lead_csv(path)
     except OSError as e:
         print(f"cannot read {path}: {e}")
         return 2
+    except MetricsError as e:
+        print(f"error: {e}")
+        return 2
+    never = f"{r.untouched}" + (
+        f" ({r.pct_never_touched}% of leads)" if r.pct_never_touched is not None else ""
+    )
     print(f"leads            {r.leads}")
     print(f"touched          {r.touched}")
-    print(f"never touched    {r.untouched}")
+    print(f"never touched    {never}")
     print(f"bad rows         {r.bad_rows}")
     print(f"median minutes   {r.median_minutes if r.median_minutes is not None else '-'}")
-    print(f"% under 5 min    {r.pct_under_5 if r.pct_under_5 is not None else '-'}")
+    print(f"% under 5 min    {r.pct_under_5 if r.pct_under_5 is not None else '-'}  (of touched leads)")
+    for w in r.warnings:
+        print(f"warning: {w}")
+    return 0
+
+
+def _join(leads: str, touches: str, converted: str | None, out: str | None) -> int:
+    try:
+        rows = join(leads, touches, converted)
+    except OSError as e:
+        print(f"cannot read: {e}", file=sys.stderr)
+        return 2
+    except MetricsError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    f = open(out, "w", newline="", encoding="utf-8") if out else sys.stdout
+    try:
+        w = csv.DictWriter(f, fieldnames=["lead_id", "created_at", "first_touch_at"], lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+    finally:
+        if out:
+            f.close()
+    if out:
+        print(f"wrote {len(rows)} leads to {out}")
     return 0
 
 
@@ -81,12 +111,20 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("check", help="validate a company profile")
     c.add_argument("profile")
     m = sub.add_parser("metrics", help="compute pilot metrics from an export")
-    m.add_argument("kind", choices=["speed-to-lead"])
-    m.add_argument("csv")
+    msub = m.add_subparsers(dest="kind", required=True)
+    s = msub.add_parser("speed-to-lead", help="median minutes and %% under 5 from a joined export")
+    s.add_argument("csv")
+    j = msub.add_parser("join", help="join Salesforce exports 01 + 02 (+ 02b) into the speed-to-lead CSV")
+    j.add_argument("leads", help="export of 01_leads_created.soql")
+    j.add_argument("touches", help="export of 02_first_human_touch.soql")
+    j.add_argument("converted", nargs="?", help="export of 02b_first_human_touch_converted.soql")
+    j.add_argument("-o", "--out", help="write here instead of stdout")
     args = parser.parse_args(argv)
     if args.cmd == "check":
         return _check(args.profile)
-    return _metrics(args.kind, args.csv)
+    if args.kind == "join":
+        return _join(args.leads, args.touches, args.converted, args.out)
+    return _speed_to_lead(args.csv)
 
 
 if __name__ == "__main__":

@@ -11,8 +11,8 @@ Run in Workbench, the Developer Console query editor, or `sf data query --file <
 | File | Gives you | Notes |
 |---|---|---|
 | [`01_leads_created.soql`](salesforce/01_leads_created.soql) | Every lead in the window | Left side of the join. `ConvertedContactId` is there so converted leads can be joined to `02b` |
-| [`02_first_human_touch.soql`](salesforce/02_first_human_touch.soql) | Earliest call or email per unconverted lead, by a person | Replace `REPLACE_WITH_INTEGRATION_PROFILE` with the integration user's profile name, or sequence and sync tasks quietly count as human touches (the query still runs, so nothing warns you). The window only has to cover the leads' 28 days; 35 is a margin for timezone edges. Aggregate queries return at most 2,000 rows; on bigger orgs run it per week |
-| [`02b_first_human_touch_converted.soql`](salesforce/02b_first_human_touch_converted.soql) | The same for converted leads | Conversion moves a lead's tasks to the new Contact, so `02` can't see them. Without this, every converted lead counts as never touched. Same profile replacement |
+| [`02_first_human_touch.soql`](salesforce/02_first_human_touch.soql) | Earliest call or email per unconverted lead, logged by a user who isn't an automation user | Fill in the `NOT IN` list with every automation profile in the org (see [which users to exclude](#which-users-to-exclude)), or sequence and sync tasks quietly count as human touches. The query still runs with the placeholders in, so nothing warns you. The window only has to cover the leads' 28 days; 35 is a margin for timezone edges. Aggregate queries return at most 2,000 rows; on bigger orgs run it per week |
+| [`02b_first_human_touch_converted.soql`](salesforce/02b_first_human_touch_converted.soql) | The same for converted leads | Conversion moves a lead's tasks to the new Contact, so `02` can't see them. Without this, every converted lead counts as never touched. Same `NOT IN` list |
 | [`03_meetings_booked.soql`](salesforce/03_meetings_booked.soql) | Unconverted leads with a meeting booked in the window | Add `03b` |
 | [`03b_meetings_booked_converted.soql`](salesforce/03b_meetings_booked_converted.soql) | Converted leads (created in the last 90 days) with a meeting booked in the window | Meetings move to the Contact on conversion too. A lead is in `03` or `03b`, never both, so add the two counts |
 | [`04_meetings_held.soql`](salesforce/04_meetings_held.soql) | Unconverted leads with a meeting whose start time has passed | No standard field records a no-show, so this is an upper bound. If the team tracks it (a checkbox, an outcome picklist, the meeting tool's field), add `AND <that field> = true` to `04` and `04b` |
@@ -23,18 +23,41 @@ Aggregates have no aliases on purpose: `sf data query --result-format csv` (CLI 
 
 ### Speed to lead from three queries
 
-1. Export `01`, `02` and `02b` as CSV.
-2. For each lead in `01`, take the first touch from `02` where `02.WhoId = 01.Id`, else from `02b` where `02b.WhoId = 01.ConvertedContactId` (spreadsheet lookup, SQL, or a few lines of pandas).
-3. Rename columns to `lead_id, created_at, first_touch_at`. Leave `first_touch_at` blank where there is no match.
-4. `kit metrics speed-to-lead joined.csv`
+1. Export `01`, `02` and `02b` as CSV (`sf data query --file <file> --result-format csv > 01.csv`, and so on).
+2. Join them and compute:
+   ```bash
+   kit metrics join 01.csv 02.csv 02b.csv -o joined.csv
+   kit metrics speed-to-lead joined.csv
+   ```
+   `join` takes each lead's first touch from `02` where `02.WhoId = 01.Id`, and from `02b` where `02b.WhoId = 01.ConvertedContactId` (conversion moves a lead's tasks to the Contact). If both match, the earlier one wins. Leads with no match get a blank `first_touch_at` and count as never touched.
+3. Read `% under 5 min` next to the never-touched share. The percentage only counts leads someone touched, so a team that never calls half its leads can still score well on it. `kit metrics` prints the share and warns above 20%.
 
-The `+0000` timestamps Salesforce exports are read as they are.
+The `+0000` timestamps Salesforce exports are read as they are. Files must be UTF-8; an Excel byte-order mark is fine.
+
+To see the whole thing work before touching your org, run it on the [dev org sample](salesforce/devorg-sample/) (instructions in [DEV-ORG-RUN.md](salesforce/DEV-ORG-RUN.md#reproduce-it-in-60-seconds)).
+
+### What 02 counts
+
+The first call or email task logged by a user who isn't on the exclude list. That's a logged touch, not proof anyone answered: a voicemail and an email nobody opens both count. It's the right number for "how long until someone tried", and it's the number the pilot is meant to move.
+
+### Which users to exclude
+
+Most orgs have several users that log calls and emails without a person behind them, for example:
+
+- a sales engagement or sequencing tool
+- a call recorder or dialer
+- an iPaaS (Workato, Zapier, Tray) or a sync user
+- marketing automation
+
+List each one's profile in the `NOT IN (...)` of `02` and `02b`. If an automation user shares a profile with real reps, exclude users instead: replace the profile line with `AND CreatedById NOT IN ('005...', '005...')`. Both forms ran on the dev org and returned the same rows as a single-profile filter.
+
+The filter can't help when a tool logs tasks as the rep's own user (some sequencers do). Then find a field the tool sets on its tasks, such as a type or a subject prefix, and exclude on that. Check one known automated task before trusting the number.
 
 Report-builder alternative: a "Leads with Activities" report filtered to Call and Email tasks not created by the integration user, grouped by lead, with the minimum activity created date. Check that converted leads show up in it. Export, then step 3.
 
 ### What the live run did and didn't cover
 
-Loaded into an empty Developer Edition org: 40 leads with created dates spread over 34 days (set with the "Set Audit Fields upon Record Creation" permission), call and email tasks at known minutes after each lead, sequence emails created by a separate integration-profile user, plain to-dos that shouldn't count, meetings in the past and future, five conversions with an opportunity and one without. With the integration profile filled in, `kit metrics` on the joined export gave the same leads, touched count, median and % under 5 minutes as the known answer. The output, an independent cross-check and what happens without the integration-profile filter are in [salesforce/DEV-ORG-RUN.md](salesforce/DEV-ORG-RUN.md).
+Loaded into an empty Developer Edition org: 40 leads with created dates spread over 34 days (set with the "Set Audit Fields upon Record Creation" permission), call and email tasks at known minutes after each lead, sequence emails created by a separate integration-profile user, plain to-dos that shouldn't count, meetings in the past and future, five conversions with an opportunity and one without. With the integration profile in the exclude list, `kit metrics` on the joined export gave the same leads, touched count, median and % under 5 minutes as the known answer. The output, an independent cross-check and what happens without the exclude list are in [salesforce/DEV-ORG-RUN.md](salesforce/DEV-ORG-RUN.md).
 
 Not covered: an org with more than 2,000 touched leads in a window, leads merged into a Contact that already existed (its older tasks would come first and `kit metrics` counts the row as bad), all-day events, Einstein Activity Capture or a meeting tool that logs activities somewhere else, and timezones other than the running user's.
 
