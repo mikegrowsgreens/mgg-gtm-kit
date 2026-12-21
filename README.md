@@ -9,7 +9,7 @@ This kit is the method I bring to a new company as a GTM engineer, written down 
 | **Sales leader** | What are slow leads costing us, and what changes? | [Cost calculator](https://mikegrowsgreens.com/work/mgg-gtm-kit#cost) with your own numbers, then the [sample pilot scorecard](assets/samples/pilot-scorecard-example-co.pdf) |
 | **RevOps** | Will this fit our stack, and who owns what? | [The 90 days](#the-90-days), the [sample week-1 audit](assets/samples/week-1-audit-example-co.pdf), [build, buy or configure](playbook/build-buy-configure.md) |
 | **Engineer** | Is the code real and tested? | [Module specs](modules/) and their JSON Schemas, the [dev org run](playbook/metrics/salesforce/DEV-ORG-RUN.md), [tests](tests/), the [routing reference](https://github.com/mikegrowsgreens/lead-routing-crm-sync) |
-| **IT / Security** | Where does data go, what about AI, where's the off switch? | [Legal and security](playbook/legal-and-security.md), its [AI vendor checklist](playbook/legal-and-security.md#2-ai-vendor-checklist), and the [kill switch](playbook/legal-and-security.md#3-data-flow-and-kill-switch) every pilot write-up names |
+| **IT / Security** | Where does data go, what about AI, where's the off switch? | The [IT review packet](playbook/it-review-packet-pre-call-brief.md) filled in for one module, then [legal and security](playbook/legal-and-security.md): its [AI vendor checklist](playbook/legal-and-security.md#2-ai-vendor-checklist) and the [kill switch](playbook/legal-and-security.md#3-data-flow-and-kill-switch) every pilot write-up names |
 
 <img src="assets/demo.gif" alt="Demo on a Salesforce dev org with test data: kit check on a profile, test leads routed into Salesforce with no duplicates on a re-run, then kit metrics showing 9.5 minutes, and 4.0 when the integration-user filter is left out." width="100%">
 
@@ -52,11 +52,12 @@ MODULES
 
 On test data with planted answers, the queries returned 9.5 min. Leave out the integration-user filter and the same leads read 4.0.
 
-Sequence emails sent by an integration user get logged like a rep's email, so a first-touch report counts them as a person answering. The team then looks more than twice as fast as it is, and nothing warns you. The [dev org run](playbook/metrics/salesforce/DEV-ORG-RUN.md) shows both numbers. It's a correctness check on a Salesforce Developer Edition org, not anyone's real speed.
+Sequence emails sent by an integration user get logged like a rep's email, so a first-touch report counts them as a rep reaching out. The team then looks more than twice as fast as it is, and nothing warns you. The [dev org run](playbook/metrics/salesforce/DEV-ORG-RUN.md) shows both numbers. It's a correctness check on a Salesforce Developer Edition org, not anyone's real speed.
 
-- **Speed to lead.** 36 synthetic leads, 30 touched by a person. Median 9.5 minutes, 40.0% under 5. A separate recount from a plain export of every Task matched both numbers.
+- **Speed to lead.** 36 synthetic leads, 30 with a call or email logged by a person. Median 9.5 minutes, 40.0% under 5. A separate recount from a plain export of every Task matched both numbers. A touch is a logged attempt, not a conversation.
+- **Reproduce it.** The exports are in the repo with fake IDs. `kit metrics join` and `kit metrics speed-to-lead` give 9.5 and 4.0 from them in about a minute: [steps](playbook/metrics/salesforce/DEV-ORG-RUN.md#reproduce-it-in-60-seconds). A test checks both on every push.
 - **Routing.** The [routing reference](https://github.com/mikegrowsgreens/lead-routing-crm-sync) created 103 Leads in the same kind of org. Sending the same 110 rows again created none.
-- **Code.** 103 tests. CI runs pytest, ruff, the guard and gitleaks on every push.
+- **Code.** 113 tests. CI runs pytest, ruff, the guard and gitleaks on every push.
 
 ## What's in it, and how far each piece has been tested
 
@@ -64,7 +65,7 @@ Everything here is **tested on synthetic data** only. The Salesforce metric quer
 
 | Piece | Status | What that means |
 |---|---|---|
-| [Playbook](playbook/) (6 docs + metric queries) | Written | First 90 days, week-1 audit, build/buy/configure, pilot scorecard, talking to RevOps and IT, legal and security |
+| [Playbook](playbook/) (7 docs + metric queries) | Written | First 90 days, week-1 audit, build/buy/configure, pilot scorecard, talking to RevOps and IT, legal and security, an IT review packet for the pre-call brief |
 | [Metric queries](playbook/metrics/) | SOQL run on a dev org | The SOQL ran against a Developer Edition org with synthetic leads, tasks, meetings and conversions on 2026-12-21, and the counts and speed-to-lead numbers matched the known answers after fixes. HubSpot bodies are syntax-checked only |
 | [`kit check`](kit/check.py) | Built, tested | Validates a profile, lists TODOs, warns on answers that contradict each other, recommends native vs build. Python, pytest |
 | [`kit metrics`](kit/metrics.py) | Built, tested | Median minutes to first human touch and % under 5 minutes from an export |
@@ -106,7 +107,7 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 gitleaks dir . --redact
 ```
 
-CI runs all four on every push. The test suite has 103 tests; the pre-call brief ones run its Code nodes under Node.js and skip if `node` isn't installed.
+CI runs all four on every push. The test suite has 113 tests; the pre-call brief ones run its Code nodes under Node.js and skip if `node` isn't installed.
 
 ## Who made it
 

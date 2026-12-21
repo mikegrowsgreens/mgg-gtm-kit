@@ -39,3 +39,5 @@ CRM (Lead)      -> email, company   -> automation tool    -> owner, score    -> 
 - **Kill switch.** One step to stop it (deactivate the recipe, turn off the Flow, disable the credential). Name who can do it.
 - **Audit trail.** Every write logged with when, what and why.
 - **Nothing sends externally without a person approving it.** Briefs go to internal channels. Drafts wait for a rep.
+
+A filled-in example for one module: the [IT review packet for the pre-call brief](it-review-packet-pre-call-brief.md).
