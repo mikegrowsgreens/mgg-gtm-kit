@@ -1,14 +1,14 @@
 # The GTM Engineering Toolkit
 
-<img src="assets/hero.svg" alt="The same new lead, two ways: today it drops into a shared queue nobody owns and goes cold without anyone measuring the wait; with the kit a routing rule gives it to a rep, it's enriched, scored and alerted, and the first touch lands inside the 5-minute mark, measured." width="100%">
+<img src="assets/hero.svg" alt="Two lanes follow the same new lead. In the top lane it sits in a shared queue with no owner. In the bottom lane a routing rule gives it to a rep, it is enriched and scored, the rep is alerted, and the time to first touch is measured." width="100%">
 
-**I find out how long your new leads wait for a person, then fix the cheapest cause first, on the tools you already own.**
+**The sales tools I build, from the lead list to the upgrade, fitted to the CRM a team already has.**
 
-This kit is the method I bring to a new company as a GTM engineer, written down so I can run it in week 1 on whatever stack is already there. It's mostly a method and tool-agnostic specs, with working code as reference builds where I have it. Free and MIT licensed.
+The [site](https://mikegrowsgreens.com/work/mgg-gtm-kit#suite) shows the full set as product screens with made-up data. This repo holds the method (a 90-day playbook and a week-1 audit), `kit check`, the metric queries, and three reference builds: speed-to-lead routing, enrich and score, and a pre-call brief. All of it is tested on synthetic data. Free and MIT licensed.
 
 | You're the | Your 30-second question | Start here |
 |---|---|---|
-| **Sales leader** | What are slow leads costing us, and what changes? | [Cost calculator](https://mikegrowsgreens.com/work/mgg-gtm-kit#cost) with your own numbers, then the [sample pilot scorecard](assets/samples/pilot-scorecard-example-co.pdf) |
+| **Sales leader** | What would he bring, and what does it look like? | [The tools as product screens](https://mikegrowsgreens.com/work/mgg-gtm-kit#suite), then the [sample pilot scorecard](assets/samples/pilot-scorecard-example-co.pdf) |
 | **RevOps** | Will this fit our stack, and who owns what? | [The 90 days](#the-90-days), the [sample week-1 audit](assets/samples/week-1-audit-example-co.pdf), [build, buy or configure](playbook/build-buy-configure.md), and [stack notes](playbook/stack-notes.md) on which tools log Tasks as whom |
 | **Engineer** | Is the code real and tested? | [Module specs](modules/) and their JSON Schemas, the [dev org run](playbook/metrics/salesforce/DEV-ORG-RUN.md), [tests](tests/), the [routing reference](https://github.com/mikegrowsgreens/lead-routing-crm-sync) |
 | **IT / Security** | Where does data go, what about AI, where's the off switch? | IT review packets for the [pre-call brief](playbook/it-review-packet-pre-call-brief.md) and the [routing writer](playbook/it-review-packet-routing-writer.md), then [legal and security](playbook/legal-and-security.md): its [AI vendor checklist](playbook/legal-and-security.md#2-ai-vendor-checklist) and the [kill switch](playbook/legal-and-security.md#3-data-flow-and-kill-switch) every pilot write-up names |
@@ -39,13 +39,13 @@ How to run it:
 3. Baseline for weeks 2 to 4 with the [metric queries](playbook/metrics/) and `kit metrics speed-to-lead export.csv`.
 4. Pick one module, clear [legal and security](playbook/legal-and-security.md), roll out to one team, score it weekly.
 
-Here is `kit check` on the synthetic demo profile (Salesforce, Workato, Gong):
+Here is `kit check` on the synthetic demo profile (Salesforce, n8n, Gong, Slack):
 
 ```
 MODULES
-  speed-to-lead-routing  build    Build on Workato from the SPEC (the company already owns it).
+  speed-to-lead-routing  build    Build on n8n from the SPEC (the company already owns it).
                                   ref: github.com/mikegrowsgreens/lead-routing-crm-sync
-  enrich-and-score       build    Build on Workato from the SPEC (the company already owns it).
+  enrich-and-score       build    Build on n8n from the SPEC (the company already owns it).
                                   ref: github.com/mikegrowsgreens/gtm-enrichment-demo
   pre-call-brief         native   Use Gong meeting prep.
                                   AI summary: off until the legal-and-security AI checklist passes. ...
@@ -77,9 +77,9 @@ Everything here is **tested on synthetic data** only. The Salesforce metric quer
 | [Pre-call brief](modules/pre-call-brief/SPEC.md) | Spec + small n8n reference | Read-only, posts to one internal Slack channel, never contacts a prospect. Constant-time signature check with a replay window, dedupe on meeting, no-match note, Slack escaping. Passed n8n's validator and safety tests; its Code nodes run in the tests. Never deployed |
 | [Guard](scripts/guard.py) | Built, tested | Blocks secrets, real IDs, personal contact details (including bare and international phone numbers and spelled-out emails), employer names (including accented and lookalike spellings), files it can't read, and filled company profiles |
 | [Samples](samples/) | Synthetic | A week-1 audit and a filled pilot scorecard for a made-up company. The scorecard's pilot column is invented to show the format |
-| [Backlog](backlog.md) | Not built | Follow-up drafts, account signals brief, alerts, `kit render` |
+| [Next to build](backlog.md) | Not built | The site shows these as product screens with made-up data. Not built here yet: follow-up drafts, account signals brief, alerts, `kit render` |
 
-Every module spec has the same shape: problem, native-first options, trigger, inputs and outputs as [JSON Schema](modules/speed-to-lead-routing/schema.json), steps, failure handling, and how it's measured. A Workato, Tray, Zapier, Salesforce Flow, Clay or n8n builder should be able to implement it without the reference code.
+Every module spec has the same shape: problem, native-first options, trigger, inputs and outputs as [JSON Schema](modules/speed-to-lead-routing/schema.json), steps, failure handling, and how it's measured. An n8n, Clay, Salesforce Flow, Tray or Zapier builder should be able to implement it without the reference code.
 
 ## What broke
 
