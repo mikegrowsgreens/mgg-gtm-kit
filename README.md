@@ -1,6 +1,6 @@
 # The GTM Engineering Toolkit
 
-<img src="assets/hero.svg" alt="Two lanes follow the same new lead. In the top lane it sits in a shared queue with no owner. In the bottom lane a routing rule gives it to a rep, it is enriched and scored, the rep is alerted, and the time to first touch is measured." width="100%">
+<img src="assets/hero.svg" alt="From lead to expansion, six of the tools in the order a deal happens: a lead list scores accounts with a reason, a call list ranks tomorrow's calls, a sales chat answers the buyer and books the right rep, a lead router sets the owner and sends the backstory to Slack, call notes write the summary and CRM updates for the rep to approve, and expansion alerts flag accounts outgrowing their plan." width="100%">
 
 **The sales tools I build, from the lead list to the upgrade, fitted to the CRM a team already has.**
 
