@@ -1,0 +1,78 @@
+# Blocks merging until Codex has finished reviewing a pull request's latest commit.
+# Copy this file into an app unchanged, then in branch protection for main:
+#   require the "codex" check, and require conversation resolution (that part blocks unsettled findings).
+# Safe by design: it always runs the copy on main and never checks out or runs the pull request's code.
+name: Codex gate
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+  issue_comment: # Codex reports progress by editing its summary comment
+    types: [created, edited]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+jobs:
+  gate:
+    if: >-
+      github.event_name != 'issue_comment' ||
+      (github.event.issue.pull_request && github.event.comment.user.login == 'chatgpt-codex-connector[bot]')
+    # On the job, not the workflow: comments filtered out above must not replace a queued run.
+    concurrency:
+      group: codex-gate-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number || github.event.issue.number || inputs.pr }}
+          WAIT_SECONDS: "180"
+        run: |
+          set -euo pipefail
+          # Sets head, state and text from what GitHub shows right now.
+          check() {
+            head=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
+            # Codex keeps its status as JSON in a hidden marker. Only its own bot account is believed.
+            review=$(gh api --paginate "repos/$REPO/issues/$PR/comments" --jq '
+              .[] | select(.user.login == "chatgpt-codex-connector[bot]" and .user.type == "Bot") | .body
+              | capture("<!-- codex-review-state:v1 (?<s>\\{.*?\\}) -->")? | .s | fromjson | .code_review | tojson' | tail -n 1)
+            [ -n "$review" ] || review='{}'
+            sha=$(jq -r '.commit_sha // ""' <<<"$review")
+            status=$(jq -r '.status // ""' <<<"$review")
+            # Findings normally arrive as review threads. If Codex reports some but left none on this commit, there is nothing to resolve.
+            threads=$(gh api --paginate "repos/$REPO/pulls/$PR/comments" --jq '.[] | select(.user.login == "chatgpt-codex-connector[bot]") | .original_commit_id' | grep -c "^$head$" || true)
+            if [ "$sha" != "$head" ] || [ -z "$status" ]; then
+              state=missing; text="Waiting for Codex to start on the latest commit"
+            elif [ "$status" = running ] || [ "$status" = queued ]; then
+              state=pending; text="Codex is still reviewing the latest commit"
+            elif [ "$status" != completed ]; then
+              state=failure; text="Codex review ended as: ${status:0:40}. Comment: @codex review"
+            elif [ "$(jq -r .has_any_findings <<<"$review")" != false ] && [ "$threads" -eq 0 ]; then
+              state=failure; text="Codex reported findings with no thread to settle. Read its comment"
+            else
+              state=success; text="Codex finished reviewing the latest commit"
+            fi
+          }
+          report() {
+            echo "$1: $text"
+            gh api "repos/$REPO/statuses/$head" -f state="$1" -f context=codex -f description="$text" > /dev/null
+          }
+          check
+          # Codex sometimes never starts, and it ignores requests from bots. Give it a few minutes, then go red so a person or agent asks.
+          # A later Codex comment runs this again and clears the red.
+          waited=0; told=""
+          while [ "$state" = missing ] && [ "$waited" -lt "$WAIT_SECONDS" ]; do
+            [ "$told" = "$head" ] || { report pending; told=$head; }
+            sleep 15; waited=$((waited + 15))
+            check
+          done
+          if [ "$state" = missing ]; then
+            state=failure; text="Codex never started on the latest commit. Comment: @codex review"
+          fi
+          report "$state"
